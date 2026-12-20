@@ -25,6 +25,7 @@ import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.data.clientdata : ClientData, VehicleSeatEntry;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.auras : Aura;
+import dmangos.world.vehicles.playervehicle : ejectMountedPassenger, leaveMount, riddenMount, stepMountSeat, switchMountSeat;
 
 /// Wrath's client picks this Opening spell for a lock of type Open From Vehicle.
 package(dmangos.world) enum uint openFromVehicle = 61_437;
@@ -33,6 +34,7 @@ package(dmangos.world) enum uint openFromVehicle = 61_437;
 final class Vehicle
 {
     enum size_t seatCount = 8; /// `Vehicle.dbc`'s
+    immutable uint id;
     const(VehicleSeatEntry)*[seatCount] seats; /// its seats, null where it names none
     ulong[seatCount] passengers;               /// who sits in each, 0 for no one
     private bool[seatCount] accessory;         // whether an accessory of the vehicle's sits there
@@ -41,6 +43,7 @@ final class Vehicle
     /// The seats of `Vehicle.dbc`'s record `vehicleId` (none without `client`).
     this(const ClientData client, uint vehicleId)
     {
+        id = vehicleId;
         if (client is null)
             return;
         if (const entry = client.vehicles.lookup(vehicleId))
@@ -133,6 +136,8 @@ version (ClientWotlk)
      */
     void switchSeat(Character p, int seat)
     {
+        if (auto owner = riddenMount(p))
+            return switchMountSeat(p, owner, seat);
         auto vehicle = ridden(p);
         if (vehicle is null)
             return;
@@ -151,6 +156,8 @@ version (ClientWotlk)
     /// nearest one it may switch to, going round.
     void stepSeat(Character p, int step)
     {
+        if (auto owner = riddenMount(p))
+            return stepMountSeat(p, owner, step);
         auto vehicle = ridden(p);
         if (vehicle is null)
             return;
@@ -169,6 +176,8 @@ version (ClientWotlk)
     /// passenger may be put out (`VehicleSeat.dbc`'s second flags, 0x20: `CVehicle_C::GetVirtualSeatInfo`).
     void ejectPassenger(Character driver, ulong guid)
     {
+        if (ejectMountedPassenger(driver, guid))
+            return;
         auto vehicle = ridden(driver);
         if (vehicle is null || driver.pets.charmed !is vehicle || guid == driver.state.guid)
             return;
@@ -184,25 +193,8 @@ version (ClientWotlk)
     // `CVehiclePassenger_C::SetState`) it drives the vehicle, by `spell`'s aura.
     private void sit(Character p, Creature vehicle, int seat, const(SpellInfo)* spell)
     {
-        import dmangos.protocol.movement : monsterStopInSeat;
-        import dmangos.world.objects.movement : MovementFlags;
-        import dmangos.world.objects.transports : passengerPosition;
-
-        auto map = vehicle.map;
         vehicle.seating.passengers[seat] = p.state.guid;
-        const offset = vehicle.seating.seats[seat].offset;
-        auto movement = &p.state.movement;
-        movement.flags = MovementFlags.onTransport;
-        movement.transportGuid = vehicle.guid;
-        movement.transportOffset = Position(offset[0], offset[1], offset[2], 0);
-        movement.transportSeat = cast(ubyte) seat;
-        movement.transportTime = 0;
-        const at = vehicle.position;
-        passengerPosition(at.x, at.y, at.z, at.orientation, offset[0], offset[1], offset[2], 0, movement.position.x,
-            movement.position.y, movement.position.z, movement.position.orientation);
-        map.relocated(p);
-        map.sendToWatchers(p, monsterStopInSeat(p.state.guid, vehicle.guid, cast(ubyte) seat, movement.transportOffset,
-            p.serverTime()), Yes.includeSelf);
+        moveToPassengerSeat(p, vehicle.guid, vehicle.position, cast(ubyte) seat, vehicle.seating.seats[seat].offset);
         if ((vehicle.seating.seats[seat].flags & controlSeat) && p.pets.charmed !is vehicle)
         {
             p.pets.takeCharm(vehicle, spell, possess: true, vehicle: Yes.vehicle);
@@ -278,7 +270,6 @@ version (ClientWotlk)
     /// Player `p` leaves the vehicle it rides, if it rides one: it stands where the vehicle is.
     void leaveVehicle(Character p)
     {
-        import dmangos.protocol.movement : monsterStop;
         import dmangos.world.objects.movement : MovementFlags;
 
         auto movement = &p.state.movement;
@@ -290,14 +281,7 @@ version (ClientWotlk)
             foreach (ref passenger; vehicle.seating.passengers)
                 if (passenger == p.state.guid)
                     passenger = 0;
-        auto at = vehicle is null ? movement.position : vehicle.position;
-        movement.flags = MovementFlags.none;
-        movement.transportGuid = 0;
-        movement.transportOffset = typeof(movement.transportOffset).init;
-        movement.transportSeat = 0xFF;
-        movement.position = at;
-        p.map.relocated(p);
-        p.map.sendToWatchers(p, monsterStop(p.state.guid, at, p.serverTime()), Yes.includeSelf);
+        standAfterRide(p, vehicle is null ? movement.position : vehicle.position);
         if (vehicle !is null && p.pets.charmed is vehicle) // the driver: the vehicle is its own again
             p.pets.endCharm();
         passengerChanged(vehicle, p.state.guid, seat, boarded: false);
@@ -323,6 +307,8 @@ version (ClientWotlk)
      */
     void dismissFromVehicle(Character p, Flag!"asked" asked = No.asked)
     {
+        if (auto owner = riddenMount(p))
+            return leaveMount(p, owner, asked);
         auto vehicle = ridden(p);
         if (vehicle is null)
         {
@@ -402,17 +388,7 @@ version (ClientWotlk)
             }
             if (auto rider = guid ? cast(Character) vehicle.map.find(guid) : null)
                 if (ridesVehicle(rider, vehicle.guid))
-                {
-                    auto movement = &rider.state.movement;
-                    const offset = movement.transportOffset;
-                    Position seat;
-                    passengerPosition(at.x, at.y, at.z, at.orientation, offset.x, offset.y, offset.z, offset.orientation,
-                        seat.x, seat.y, seat.z, seat.orientation);
-                    if (seat == movement.position)
-                        continue;
-                    movement.position = seat;
-                    vehicle.map.relocated(rider);
-                }
+                    carryPlayerPassenger(rider, at);
         }
     }
 
@@ -708,6 +684,60 @@ else
     void passengerDied(Creature rider) {}
     void emptySeats(Creature vehicle, bool gone) {}
     void vehicleAuraLost(Creature vehicle, Aura aura) {}
+}
+
+/// Seat a player on a vehicle's authoritative transport offset and show the attachment to its observers.
+package(dmangos.world) void moveToPassengerSeat(Character rider, ulong vehicle, Position at, ubyte seat,
+    const ref float[3] offset)
+{
+    import dmangos.protocol.movement : monsterStopInSeat;
+    import dmangos.world.objects.movement : MovementFlags;
+    import dmangos.world.objects.transports : passengerPosition;
+
+    auto map = rider.map;
+    auto movement = &rider.state.movement;
+    movement.flags = MovementFlags.onTransport;
+    movement.transportGuid = vehicle;
+    movement.transportOffset = Position(offset[0], offset[1], offset[2], 0);
+    movement.transportSeat = seat;
+    movement.transportTime = 0;
+    passengerPosition(at.x, at.y, at.z, at.orientation, offset[0], offset[1], offset[2], 0, movement.position.x,
+        movement.position.y, movement.position.z, movement.position.orientation);
+    map.relocated(rider);
+    map.sendToWatchers(rider, monsterStopInSeat(rider.state.guid, vehicle, seat, movement.transportOffset,
+        rider.serverTime()), Yes.includeSelf);
+}
+
+/// Keep a seated player's world position aligned with a moving vehicle.
+package(dmangos.world) void carryPlayerPassenger(Character rider, Position at)
+{
+    import dmangos.world.objects.transports : passengerPosition;
+
+    auto movement = &rider.state.movement;
+    const offset = movement.transportOffset;
+    Position seat;
+    passengerPosition(at.x, at.y, at.z, at.orientation, offset.x, offset.y, offset.z, offset.orientation,
+        seat.x, seat.y, seat.z, seat.orientation);
+    if (seat == movement.position)
+        return;
+    movement.position = seat;
+    rider.map.relocated(rider);
+}
+
+/// A player gets out of its seat and stands at the vehicle's position.
+package(dmangos.world) void standAfterRide(Character rider, Position at)
+{
+    import dmangos.protocol.movement : monsterStop;
+    import dmangos.world.objects.movement : MovementFlags;
+
+    auto movement = &rider.state.movement;
+    movement.flags = MovementFlags.none;
+    movement.transportGuid = 0;
+    movement.transportOffset = typeof(movement.transportOffset).init;
+    movement.transportSeat = 0xFF;
+    movement.position = at;
+    rider.map.relocated(rider);
+    rider.map.sendToWatchers(rider, monsterStop(rider.state.guid, at, rider.serverTime()), Yes.includeSelf);
 }
 
 /// Whether player `p` (null: none) sits in vehicle `vehicleGuid`.

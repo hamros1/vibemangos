@@ -320,9 +320,11 @@ private void creatureAuraLanded(ref Caster caster, Creature target, Aura applied
     rideByAura(caster.creature, target, applied.spell, applied.effects, values, applied);
 }
 
-/// Adds or refreshes a player's aura, reports its duration, and applies possession if it took control.
+/// Adds or refreshes a player's aura, reporting its duration or boarding its caster as the client build requires.
 private bool receivePlayerAura(ref Caster caster, UnitRef target, Aura aura, ubyte effects)
 {
+    import dmangos.world.vehicles.playervehicle : seatByMountAura;
+
     auto player = target.session;
     static if (tbcAuraTimers)
         const previous = player.state.auras.find(aura.spell.id, aura.caster) !is null;
@@ -332,6 +334,9 @@ private bool receivePlayerAura(ref Caster caster, UnitRef target, Aura aura, uby
         if (caster.character !is null)
             sendCasterAuraTimer(caster.unit, target.combatGuid, player.state.auras.find(aura.spell.id, aura.caster),
                 previous ? Yes.refresh : No.refresh);
+    if (aura.has(AuraType.controlVehicle))
+        if (auto applied = player.state.auras.find(aura.spell.id, aura.caster))
+            seatByMountAura(caster.character, player, applied);
     return !possessOnLanding(caster.character, player, aura.spell, effects);
 }
 

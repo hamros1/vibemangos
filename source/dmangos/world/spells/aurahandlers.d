@@ -625,6 +625,34 @@ package(dmangos.world):
         }
     }
 
+    /// Player-driven mount records use the creature template's vehicle, when its seats carry players.
+    private void updateMountedVehicle(uint creature)
+    {
+        import dmangos.clientversion : byVersion;
+        import dmangos.world.vehicles.playervehicle : showMountVehicle;
+
+        static if (byVersion!(0, 0, 1))
+        {
+            uint id;
+            if (const data = env.worldData.npcs)
+                if (creature && creature !in data.vehicles.accessories)
+                    id = data.vehicles.vehicleOf.get(creature, 0);
+            showMountVehicle(character, env.clientData, id);
+        }
+    }
+
+    private void updateMountAura(Aura aura, size_t effect, bool apply)
+    {
+        uint display;
+        if (apply)
+            if (const t = cast(uint) aura.misc(effect) in env.worldData.creatureTemplates)
+                display = t.modelId1;
+        setMountDisplay(display);
+        updateMountedVehicle(display ? cast(uint) aura.misc(effect) : 0);
+        interrupt(apply ? AuraInterrupt.mounting : AuraInterrupt.dismount, aura);
+        mounting.petModeAtMount(apply);
+    }
+
     /// The aura on this player: its effects begin (if new), its duration shown.
     package(dmangos.world) bool add(Aura aura, uint presetStacks = 0)
     {
@@ -744,6 +772,8 @@ package(dmangos.world):
     /// The aura ends (`expired`: its time ran out): its slot empties, its effects end.
     package(dmangos.world) void removeAura(Aura aura, bool expired = false)
     {
+        import dmangos.world.vehicles.playervehicle : mountAuraLost;
+
         if (!aura.positive) // a diminished one's 15 seconds count from its end, broken early or not
             diminishing.ended(imported!"dmangos.world.spells.diminishing".drCategory(*aura.spell), env.now());
         import dmangos.world.spells.auraapplication : clearCasterAuraTimer, tbcAuraTimers;
@@ -752,6 +782,7 @@ package(dmangos.world):
             clearCasterAuraTimer(me.map, me.state.guid, aura);
         me.state.auras.remove(aura, me.state.values);
         auraEffects(aura, apply: false);
+        mountAuraLost(character, aura);
         if (aura.caster == me.state.guid)
             spells.cooldowns.eventEnded(aura.spell); // Presence of Mind's cooldown starts now
         static if (isWotlk) // (still flying when the warning ran out: set down)
@@ -985,13 +1016,7 @@ package(dmangos.world):
                 break;
             case AuraType.mounted:
                 speeds = true; // mounted, the mount's speed counts instead of the speed on foot
-                uint display;
-                if (apply)
-                    if (const t = cast(uint) aura.misc(i) in env.worldData.creatureTemplates)
-                        display = t.modelId1;
-                setMountDisplay(display);
-                interrupt(apply ? AuraInterrupt.mounting : AuraInterrupt.dismount, aura);
-                mounting.petModeAtMount(apply); // the pet's bar greyed out while riding (`dmangos.world.character.mounting`)
+                updateMountAura(aura, i, apply);
                 break;
             // An immunity purges what ends with one (a carried flag: `AURA_INTERRUPT_FLAG_INVULNERABILITY_BUFF_CANCELS`):
             // an effect immunity that helps, a school immunity with `SPELL_ATTR_EX_IMMUNITY_PURGES_EFFECT`.

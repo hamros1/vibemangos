@@ -831,6 +831,7 @@ enum Opcode : uint
     CMSG_DISMISS_CONTROLLED_VEHICLE = 0x46D,  /// ditto: its driver gets out (a move of the vehicle)
     CMSG_CHANGE_SEATS_ON_CONTROLLED_VEHICLE = 0x49B, /// ditto: its driver moves to another seat (ditto, then the seat)
     SMSG_PLAYER_VEHICLE_DATA = 0x4A7,         /// ditto: an aura temporarily gives a player a vehicle's client data
+    CMSG_PLAYER_VEHICLE_ENTER = 0x4A8,        /// ditto: a player clicks another player's mounted vehicle
     CMSG_EJECT_PASSENGER = 0x4A9,             /// ditto: its driver puts a passenger out
     SMSG_TRIGGER_MOVIE = 0x464,             /// 3.3.5a's Movie.dbc selection
     CMSG_COMPLETE_MOVIE = 0x465,            /// 3.3.5a's acknowledgement

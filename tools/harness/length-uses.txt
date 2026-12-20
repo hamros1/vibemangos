@@ -13,7 +13,7 @@ world/instances/battlefield.d payBattleground 144
 world/objects/gameobjecthandlers.d use 124
 world/objects/transports.d generatePath 154
 world/social/groupservice.d run 126
-world/spells/aurahandlers.d auraEffects 170
+world/spells/aurahandlers.d auraEffects 164
 world/spells/checks.d checkCast 127
 world/spells/checks.d checkTarget 122
 world/spells/effects.d applyEffect 513

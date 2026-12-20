@@ -87,6 +87,7 @@ struct HandoffCarried
 mixin template InWorldHandlers()
 {
     import dmangos.world.vehicles.vehicle : dismissFromVehicle;
+    import dmangos.world.vehicles.playervehicle : clearMountedPassengers, leaveMount, riddenMount;
     import dmangos.world.character.legacy : legacySecond;
     import core.time : Duration;
     import dmangos.world.session.inworld : ArrivalAction, HandoffAccount, HandoffCarried, HandoffWrites, Leaving;
@@ -270,6 +271,7 @@ private:
     {
         crowdControl.releaseNpcCharm();
         dismissFromVehicle(this); // 3.3.5a: out of its vehicle
+        clearMountedPassengers(this);
         taxi.onLeave();
         zonePvp.leaving();
         if (how == Leaving.loggingOut)
@@ -526,6 +528,9 @@ private:
             return false;
         if (context.databaseStalled)
             return false;
+        if (auto owner = riddenMount(this))
+            leaveMount(this, owner, No.asked);
+        clearMountedPassengers(this);
         dueling.end(DuelEnd.fled); // a forced move (such as draining) ends it for both players
         trading.cancelTrade(Yes.tellMe);
         const petControl = pets.prepareHandoff(action.teleportMap == uint.max);

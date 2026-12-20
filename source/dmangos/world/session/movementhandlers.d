@@ -4,6 +4,7 @@
 module dmangos.world.session.movementhandlers;
 
 import dmangos.world.vehicles.vehicle : carryPassengers, dismissFromVehicle, ejectPassenger, stepSeat, switchSeat;
+import dmangos.world.vehicles.playervehicle : carryMountedPassengers, requestMountSeat, riddenMount;
 import dmangos.clientversion : byVersion, isTbc, isWotlk;
 import dmangos.protocol.movement : ClientMove, ClientMoveTimeSkipped, ClientNotActiveMover, ServerMoveTimeSkipped,
     heartbeat, movementRelay;
@@ -134,6 +135,8 @@ final class PlayerMovement
     {
         // In flight, feared or disoriented the server moves the player (the client may still send heartbeats).
         if (taxi.flying || !crowdControl.inControl)
+            return false;
+        if (riddenMount(character) !is null)
             return false;
         // A position the client cannot be at.
         const p = movement.position;
@@ -310,6 +313,13 @@ final class PlayerMovement
     {
         import dmangos.protocol.movement : ClientChangeSeats, ClientSwitchSeat, vehicleMoveRelay;
 
+        /// Wrath's right-click on a player flagged as a vehicle.
+        @Handles(Opcode.CMSG_PLAYER_VEHICLE_ENTER, WorldState.inWorld)
+        void handleEnterPlayerVehicle(const ClientGuid request)
+        {
+            requestMountSeat(character, request.guid, groups, env.clientData, env.worldData.spells);
+        }
+
         /// 3.3.5a: a passenger asks to leave its vehicle (`CGUnit_C::VehicleExit`, baaronz/decomp: an empty message).
         @Handles(Opcode.CMSG_REQUEST_VEHICLE_EXIT, WorldState.inWorld)
         void handleRequestVehicleExit()
@@ -440,6 +450,7 @@ final class PlayerMovement
     package(dmangos.world) void movedOn(const MovementInfo movement, Opcode opcode)
     {
         const p = movement.position;
+        carryMountedPassengers(character);
         me.map.relocated(character);
         if (me.state is null)
             return; // a replica noticed the player and the new node owns it

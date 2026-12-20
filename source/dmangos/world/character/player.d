@@ -30,6 +30,7 @@ import dmangos.protocol.opcodes : ChatTag;
 import dmangos.world.session.packets : ServerLevelUpInfo;
 import dmangos.world.core.defines;
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.vehicles.vehicle : Vehicle;
 import dmangos.rules : rules;
 import dmangos.world.character.enchantments : EnchantmentEffect;
 import dmangos.world.character.stats : CombatRating;
@@ -297,6 +298,7 @@ final class PlayerState : InventoryOwner
     UpdateValues values;
     Inventory inventory;
     MovementInfo movement;
+    package(dmangos.world) Vehicle mountSeats; /// Passenger seats while this player is mounted. Rebuilt from the aura.
     PlayerStats stats;
     MeleeChances chances;                /// own melee chances (`meleeChances`), for the combat rolls
     DamageMods damageMods;               /// what its auras do to damage it deals and takes (`computeDerived`)
@@ -465,11 +467,8 @@ final class PlayerState : InventoryOwner
             update.addCreate(UpdateType.createObject, item.fullGuid, itemMovement, item.values,
                 seenBySelf | seenByOwner);
 
-        MovementBlock self;
-        self.flags = UpdateFlags.all | UpdateFlags.living | UpdateFlags.hasPosition | UpdateFlags.self;
-        self.info = movement;
-        self.info.time = serverTime;
-        self.speeds = speeds;
+        auto self = motionForOthers(serverTime);
+        self.flags |= UpdateFlags.self;
         update.addCreate(UpdateType.createObject2, guid, self, values, seenBySelf);
         return update;
     }
@@ -501,6 +500,7 @@ final class PlayerState : InventoryOwner
         other.info = movement;
         other.info.time = serverTime;
         other.speeds = speeds;
+        other.vehicleId = mountSeats is null ? 0 : mountSeats.id;
         return other;
     }
 
