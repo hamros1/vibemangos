@@ -83,6 +83,62 @@ unittest
     assert(gained == cast(uint)(quest.rewHonorableKills * 80 * 1.55f), format!"%s honor"(gained));
 }
 
+/// A Call to Arms match pays the first win, repeat win and loss rewards from the Random Battleground system.
+unittest
+{
+    import dmangos.protocol.battleground : BattlegroundType;
+    import dmangos.world.events.gameevents : GameEvent, GameEvents, ScheduleType;
+    import dmangos.world.instances.battleground : Battleground, Side, Winner, bonusHonor;
+
+    if (!haveRealData())
+        return;
+    immutable ushort[BattlegroundType] calls = [
+        BattlegroundType.eyeOfTheStorm: 21,
+        BattlegroundType.strandOfTheAncients: 2053,
+        BattlegroundType.isleOfConquest: 2054,
+    ];
+    foreach (type, id; calls)
+    {
+        auto w = RealWorld.make();
+        const holiday = w.context.calendar.gameEvents.events[id].holiday;
+        auto calendar = new GameEvents;
+        calendar.events[id] = GameEvent(id, ScheduleType.serverSide, holiday: holiday);
+        w.context.calendar.gameEvents = calendar;
+        auto alliance = w.character(710, "Allied", 1, 80, []);
+        auto horde = w.character(711, "Hordling", 1, 80, [], 2);
+        auto winner = alliance.session.character, loser = horde.session.character;
+        uint instance;
+        Battleground finish(bool random = false)
+        {
+            // Use the ordinary finish path with no objective rewards, so the scores show the queue bonus alone.
+            auto copy = new Battleground(w.context, ++instance, type);
+            copy.arrived(winner.state, Side.alliance);
+            copy.arrived(loser.state, Side.horde);
+            copy.random = random;
+            copy.end(Winner.alliance);
+            return copy;
+        }
+        void expectBonus(const Battleground copy, uint victory, uint defeat)
+        {
+            assert(copy.members[710].bonusHonor == bonusHonor(victory, *copy.template_, 80));
+            assert(copy.members[711].bonusHonor == bonusHonor(defeat, *copy.template_, 80));
+        }
+        const arenaBefore = winner.honor.arenaCurrency;
+        auto ordinary = finish();
+        assert(!ordinary.weekend && winner.honor.arenaCurrency == arenaBefore);
+        expectBonus(ordinary, 0, 0);
+
+        calendar.start(id, true);
+        ushort[] started, stopped;
+        calendar.update(w.context.unixTime, started, stopped);
+        auto featured = finish();
+        assert(featured.weekend && winner.honor.arenaCurrency == arenaBefore + 25);
+        expectBonus(featured, 30, 5);
+        expectBonus(finish(random: true), 15, 5);
+        assert(winner.honor.arenaCurrency == arenaBefore + 25 && loser.honor.arenaCurrency == 0);
+    }
+}
+
 /// At the highest level a quest pays the larger of its money and its experience's (six copper a point).
 unittest
 {

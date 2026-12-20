@@ -287,7 +287,7 @@ final class Battleground
     ubyte[ubyte] activeEvents;
     /// Its world states, sent to players coming in.
     uint[uint] worldStates;
-    /// Made during its Call to Arms weekend (holidays 283 to 285): more honor and reputation.
+    /// Made during its Call to Arms weekend: more honor and reputation.
     bool weekend;
     /// 3.3.5a: a match the Random Battleground queue made (patch 3.3.3): its bonus rewards (`payBonusBattle`).
     bool random;
@@ -591,9 +591,18 @@ final class Battleground
         this.type = type;
         this.rules = rules is null ? new BattlegroundRules : rules;
         made = env.now();
-        static immutable uint[4] callToArms = [0, 283, 284, 285];
-        weekend = type < callToArms.length && context.calendar.gameEvents !is null
-            && context.calendar.gameEvents.holidayActive(callToArms[type]);
+        // Holidays.dbc: the battlegrounds' Call to Arms events, indexed by our battleground type.
+        static immutable uint[BattlegroundType.max + 1] callToArms = [
+            BattlegroundType.alteracValley: 283,
+            BattlegroundType.warsongGulch: 284,
+            BattlegroundType.arathiBasin: 285,
+            BattlegroundType.eyeOfTheStorm: 353,
+            BattlegroundType.strandOfTheAncients: 400,
+            BattlegroundType.isleOfConquest: 420,
+        ];
+        const holiday = type < callToArms.length ? callToArms[type] : 0;
+        weekend = holiday != 0 && context.calendar.gameEvents !is null
+            && context.calendar.gameEvents.holidayActive(holiday);
         if (isArena(type))
             startLeft = 1.minutes; // (an arena's countdown)
         activeEvents[eventDoors] = 0; // the doors are there, closed
