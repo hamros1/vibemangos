@@ -22,16 +22,16 @@
 ///
 /// Approximations: the creatures walk straight to Medivh (CMaNGOS: waypoint paths), Sa'at stays a quest giver
 /// during the event, the crystals and beams of the portal and the orcs marching through it are left out, and
-/// Medivh is back 30 seconds after a loss (CMaNGOS: his respawn time); the bosses' banishing of the Time Keepers is
-/// left out (no Time Keeper comes in this world).
+/// Medivh is back 30 seconds after a loss (CMaNGOS: his respawn time). In 2.4.3, the bosses banish Time Keepers.
 module dmangos.content.blackmorass;
 
+import dmangos.clientversion : byVersion;
 import dmangos.scripting;
 
 private enum : uint
 {
     medivh = 15_608, saat = 20_201, timeRift = 17_838, aeonus = 17_881, deja = 17_879, temporus = 17_880,
-    infiniteChronoLord = 21_697, infiniteTimereaver = 21_698, whelp = 21_818,
+    infiniteChronoLord = 21_697, infiniteTimereaver = 21_698, whelp = 21_818, timeKeeper = 17_918,
     darkPortal = 185_103,
     openingTheDarkPortal = 10_297, theMastersTouch = 9836,
     eventShown = 2541, shieldState = 2540, riftState = 2784, // the event's frame (world states)
@@ -39,6 +39,7 @@ private enum : uint
 private enum : uint
 {
     medivhChannel = 31_556, riftChannel = 31_387, corrupt = 31_326, corruptAeonus = 37_853, demonicRunes = 32_570,
+    banishTimeKeeper = 31_550,
 }
 private enum Tag atMedivh = tag!"blackmorass.at_medivh", atEntrance = tag!"blackmorass.at_entrance",
     credit = tag!"blackmorass.credit", questGiver = tag!"blackmorass.quest_giver", slain = tag!"blackmorass.slain";
@@ -410,6 +411,27 @@ private struct RiftWords
     }
 }
 
+/// A boss banishes a Chrono-beacon's Time Keeper within 20 yards, as in CMaNGOS-tbc.
+private enum timeKeeperBanishRange = byVersion!(0, 20, 0);
+
+private mixin template BanishTimeKeepers(uint text)
+{
+    static if (timeKeeperBanishRange)
+    {
+        enum BanishStep : ubyte { check }
+        Schedule!BanishStep banishSteps;
+
+        private void watchTimeKeepers() { banishSteps.every(BanishStep.check, 500.msecs); }
+
+        void on(ref CreatureContext me, BanishStep step)
+        {
+            if (!me.casting && me.creatureNearby(timeKeeper, timeKeeperBanishRange)
+                    && me.castSelf(banishTimeKeeper) == ActionResult.ok)
+                me.sayText(text);
+        }
+    }
+}
+
 /// Chrono Lord Deja, the sixth rift's keeper.
 @creature("boss_chrono_lord_deja")
 struct ChronoLordDeja
@@ -417,6 +439,13 @@ struct ChronoLordDeja
     // "If you will not cease this foolish quest, then you will die!", "I told you it was a fool's quest!", "Leaving so
     // soon?", "Time... is on our side."
     static immutable words = RiftWords(16_815, 16_818, 16_819, 16_816);
+    static if (timeKeeperBanishRange)
+    {
+        mixin BanishTimeKeepers!(16_817) keepers;
+        alias on = keepers.on;
+        void on(ref CreatureContext me, const ref Spawned e) { keepers.watchTimeKeepers(); }
+        void on(ref CreatureContext me, const ref Reset e) { keepers.watchTimeKeepers(); }
+    }
     void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(words.aggro); }
     void on(ref CreatureContext me, const ref KilledUnit e) { words.slain(me, e); }
     void on(ref CreatureContext me, const ref Died e) { me.sayText(words.death); }
@@ -429,6 +458,13 @@ struct Temporus
     // "So be it... you have been warned.", "You should have left when you had the chance.", "Your days are done.",
     // "My death means... little."
     static immutable words = RiftWords(16_822, 16_825, 16_826, 16_823);
+    static if (timeKeeperBanishRange)
+    {
+        mixin BanishTimeKeepers!(16_824) keepers;
+        alias on = keepers.on;
+        void on(ref CreatureContext me, const ref Spawned e) { keepers.watchTimeKeepers(); }
+        void on(ref CreatureContext me, const ref Reset e) { keepers.watchTimeKeepers(); }
+    }
     void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(words.aggro); }
     void on(ref CreatureContext me, const ref KilledUnit e) { words.slain(me, e); }
     void on(ref CreatureContext me, const ref Died e) { me.sayText(words.death); }
@@ -441,12 +477,27 @@ struct Aeonus
     // "Let us see what fate has in store....", "One less obstacle in our way!", "No one will stop us!", "We will
     // triumph. It is only a matter... of time."
     static immutable words = RiftWords(16_828, 16_831, 16_832, 16_830);
+    static if (timeKeeperBanishRange)
+    {
+        mixin BanishTimeKeepers!(16_829) keepers;
+        alias on = keepers.on;
+    }
     void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(words.aggro); }
     void on(ref CreatureContext me, const ref KilledUnit e) { words.slain(me, e); }
     void on(ref CreatureContext me, const ref Died e) { me.sayText(words.death); }
 
-    void on(ref CreatureContext me, const ref Spawned e) { arm(me); }
-    void on(ref CreatureContext me, const ref Reset e) { arm(me); }
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        arm(me);
+        static if (timeKeeperBanishRange)
+            keepers.watchTimeKeepers();
+    }
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        arm(me);
+        static if (timeKeeperBanishRange)
+            keepers.watchTimeKeepers();
+    }
 
     private void arm(ref CreatureContext me)
     {

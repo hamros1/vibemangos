@@ -807,6 +807,11 @@ final class Scene
             w.put(carried.bagSlot);
             w.put(carried.slot);
             w.put(ubyte(1));
+            static if (byVersion!(0, 1, 0))
+            {
+                w.put(ubyte(1));
+                w.put(carried.fullGuid);
+            }
             targets.write(w);
             heroes[0].write(Opcode.CMSG_USE_ITEM, w.data);
         }
