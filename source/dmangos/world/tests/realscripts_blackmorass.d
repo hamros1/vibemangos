@@ -50,8 +50,10 @@ unittest
 {
     import core.time : msecs, seconds;
     import std.format : format;
+    import std.math : sqrt;
     import dmangos.world.character.quests : QuestState;
     import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.realspelltests : haveRealData;
     import dmangos.world.tests.realscriptkit_raids : Scene, classWarrior, spawnOf;
 
@@ -61,7 +63,7 @@ unittest
     enum uint mapId = 269, medivh = 15_608, enforcer = 17_023, gate = 185_103, opening = 10_297, mastersTouch = 9836,
         portalCrystal = 18_553, crystalShatter = 32_589;
     const at = spawnOf(mapId, medivh);
-    auto raid = new Scene(mapId, at, [classWarrior], 70, withTerrain: true);
+    auto raid = new Scene(mapId, at, [classWarrior], 70, seed: 1, withTerrain: true);
     raid.clear(at, 95, [medivh]);
     raid.giveQuest(opening);
     raid.giveQuest(mastersTouch);
@@ -86,8 +88,16 @@ unittest
         {
             assert(current.template_.entry == 17_881,
                 format!"rift eighteen had %s instead of Aeonus"(current.template_.entry));
-            assert(raid.runUntil(() => raid.cast_(crystalShatter) && raid.all(portalCrystal).length < 3, 65.seconds),
-                "the first shield warning did not shatter a portal crystal");
+            // Watch from Medivh's far side so the raider does not pull Aeonus away from the shield.
+            const dx = at.x - current.position.x, dy = at.y - current.position.y;
+            const away = 40 / sqrt(dx * dx + dy * dy);
+            raid.placeHero(0, Position(at.x + dx * away, at.y + dy * away, at.z));
+            if (!raid.runUntil(() => raid.cast_(crystalShatter) && raid.all(portalCrystal).length < 3, 65.seconds))
+                assert(false, format!("no crystal shatter: Aeonus at %s, Medivh at %s, victim %x, moving %s, "
+                    ~ "Corrupt Medivh cast %s, first warning %s, shatter cast %s, crystals left %s")(
+                    current.position, guardian.position, current.ai.currentVictim, current.ai.hostMoving,
+                    raid.cast_(37_853, current.guid), raid.said(-1_269_022), raid.cast_(crystalShatter),
+                    raid.all(portalCrystal).length));
         }
         raid.kill(current);
         assert(!current.alive, format!"rift %s keeper %s survived the test's killing blow"(wave, current.template_.entry));
