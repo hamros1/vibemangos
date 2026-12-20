@@ -555,7 +555,7 @@ final class Pets
                 if (!aura.passive && aura.duration != 0
                     && (pet_ !is charmed_ || aura.spell.id != charmSpell || aura.caster != me.state.guid))
                     rows ~= AuraRecord(aura.caster, aura.spell.id, aura.stacks, aura.amount, aura.periodTimer,
-                        aura.maxDuration, aura.duration, aura.savedEffectMask, aura.charges);
+                        aura.maxDuration, aura.duration, aura.savedEffectMask, aura.charges, aura.casterLife);
         env.worldDatabase.savePetAuras(id, rows);
         ulong[2][] cooldowns;
         const now = env.unixTime;
@@ -569,14 +569,17 @@ final class Pets
     private void restoreAurasAndCooldowns(const(AuraRecord)[] auras, const(ulong[2])[] cooldowns)
     {
         import dmangos.world.spells.auras : Aura, makeAura;
+        import dmangos.world.spells.huntermarks : hunterMarkEnded;
 
         foreach (ref row; auras)
         {
             const spell = env.worldData.spells.spell(row.spell);
-            if (spell is null || row.remaining == 0)
+            if (spell is null || row.remaining == 0 || hunterMarkEnded(me.map.world.hunterMarks, *spell, row.caster,
+                row.casterLife, refresh: true))
                 continue;
             auto aura = makeAura(spell, row.caster, pet_.values.level, row.maxDuration,
                 Aura.savedPositive(*spell, row.effectMask) ? Yes.positive : No.positive, row.amount);
+            aura.casterLife = row.casterLife;
             aura.duration = row.remaining;
             if (row.charges)
                 aura.charges = row.charges;

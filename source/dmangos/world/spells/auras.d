@@ -350,6 +350,7 @@ final class Aura
     bool periodicCasterPvP;
     bool detachedChannel;     /// a triggered spell's aura runs without a caster channel
     ulong channelToken;       /// the named channel that applied this aura, zero for other auras
+    uint casterLife;          /// the caster's death generation when it applied Hunter's Mark
     ubyte slot = noSlot;
     int duration;             /// milliseconds left; -1: until cancelled
     int maxDuration;
@@ -394,6 +395,7 @@ final class Aura
         "periodicCasterPvP", "detachedChannel", "channelToken", "slot", "duration", "maxDuration", "positive", "passive",
         "stacks", "charges", "effects", "amount", "period", "periodTimer", "ticked", "heartbeatChance",
         "heartbeatInterval", "heartbeatTimer"];
+    private enum ubyte savedCasterLife = 1 << 7; // present after the fixed fields of this aura
 
     /// Which tick of effect `i` this is, from 1 (CMaNGOS's `GetAuraTicks`): by time gone, or an endless one's count.
     uint tickNumber(size_t i) const pure nothrow @nogc @safe
@@ -411,9 +413,13 @@ final class Aura
             static if (isStaticArray!(typeof(__traits(getMember, this, field))))
                 foreach (value; __traits(getMember, this, field))
                     writer.put(value);
+            else static if (field == "effects")
+                writer.put(cast(ubyte)(effects | (casterLife ? savedCasterLife : 0)));
             else
                 writer.put(__traits(getMember, this, field));
         }
+        if (casterLife)
+            writer.put(casterLife);
     }
 
     package(dmangos.world) static Aura loadState(ref ByteReader reader, const(SpellInfo)* delegate(uint) lookup)
@@ -430,6 +436,11 @@ final class Aura
                     value = reader.read!(typeof(value));
             else
                 __traits(getMember, aura, field) = reader.read!(typeof(__traits(getMember, aura, field)));
+        }
+        if (aura.effects & savedCasterLife)
+        {
+            aura.effects &= ~savedCasterLife;
+            aura.casterLife = reader.read!uint;
         }
         return aura;
     }
@@ -547,6 +558,7 @@ struct AuraSet
                 existing.periodicCasterPvP = aura.periodicCasterPvP;
                 existing.detachedChannel = aura.detachedChannel;
                 existing.channelToken = aura.channelToken;
+                existing.casterLife = aura.casterLife;
                 existing.duration = existing.maxDuration = aura.maxDuration;
                 if (presetStacks) existing.stacks = aura.stacks;
                 else if (existing.stacks < (aura.spell.casting.stackAmount ? aura.spell.casting.stackAmount : 1))

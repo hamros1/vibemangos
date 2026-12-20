@@ -195,6 +195,7 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects, ulo
 void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target, ubyte effects, bool detached = false)
 {
     import dmangos.world.spells.auras : makeAura;
+    import dmangos.world.spells.huntermarks : hunterMark;
     import dmangos.world.spells.casting : heartbeatResistChance;
     import dmangos.world.spells.modifiers : SpellModOp;
     import dmangos.world.combat.unit : Blow, dealDamage;
@@ -211,11 +212,15 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
     auto a = auraCast(caster, spell, effects, target.combatGuid);
     auto map = caster.map;
     auto p = caster.character;
+    uint casterLife;
+    if (p !is null && hunterMark(*spell, caster.guid) && !map.world.hunterMarks.readLife(p.state.lowGuid, casterLife))
+        return;
 
     Aura made(int lasts)
     {
         auto aura = hastened(makeAura(spell, caster.guid, caster.level, lasts, hostile ? No.positive : Yes.positive, a.values), p, spell);
         aura.detachedChannel = detached;
+        aura.casterLife = casterLife;
         if (aura.charges) // (`SPELLMOD_CHARGES`: Improved Shield Block)
             aura.charges = caster.spellMod(SpellModOp.charges, spell, aura.charges);
         if (effects)

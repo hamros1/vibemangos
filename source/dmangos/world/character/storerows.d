@@ -97,6 +97,7 @@ struct AuraRow
     @Column("remaintime") int remaining;
     @Column("effIndexMask") uint effectMask;
     @Column("remaincharges") uint charges;
+    @Column("caster_life") uint casterLife;
 
     AuraRecord toRecord() const
     {

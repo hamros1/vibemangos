@@ -181,19 +181,28 @@ private struct LegacyAuraRecord
     uint effectMask;
 }
 
-private interface LegacyAuraWrites
+private struct ChargedAuraRecord
 {
-    void saveAuras(uint player, const(LegacyAuraRecord)[] auras);
-    void savePetAuras(uint pet, const(LegacyAuraRecord)[] auras);
+    ulong caster;
+    uint spell, stacks;
+    int[3] amount, periodTimer;
+    int maxDuration, remaining;
+    uint effectMask, charges;
 }
 
-private void replayLegacyAuras(alias fun)(WorldDatabase db, const(ubyte)[] bytes)
+private interface LegacyAuraWrites(Row)
+{
+    void saveAuras(uint player, const(Row)[] auras);
+    void savePetAuras(uint pet, const(Row)[] auras);
+}
+
+private void replayLegacyAuras(alias fun, Row)(WorldDatabase db, const(ubyte)[] bytes)
 {
     import std.exception : enforce;
     import dmangos.world.data.database : AuraRecord;
 
     uint owner;
-    LegacyAuraRecord[] old;
+    Row[] old;
     decode(bytes, owner);
     decode(bytes, old);
     enforce(bytes.length == 0, "unexpected data after legacy aura records");
@@ -203,23 +212,37 @@ private void replayLegacyAuras(alias fun)(WorldDatabase db, const(ubyte)[] bytes
     __traits(getMember, db, __traits(identifier, fun))(owner, rows);
 }
 
+private uint legacyAuraOwner(const(ubyte)[] bytes)
+{
+    uint owner;
+    decode(bytes, owner);
+    return owner;
+}
+
 unittest
 {
     import dmangos.world.data.database : AuraRecord;
 
     auto db = newDatabase();
-    LegacyAuraRecord row;
-    row.spell = 324;
-    row.remaining = 20_000;
-    ubyte[] bytes;
-    uint owner = 7;
-    auto rows = [row];
-    encode(bytes, owner);
-    encode(bytes, rows);
-    bySignature[signature!(LegacyAuraWrites.saveAuras)].carryOut(db, bytes);
-    bySignature[signature!(LegacyAuraWrites.savePetAuras)].carryOut(db, bytes);
-    assert(db.loadAuras(7) == [AuraRecord(row.tupleof)]);
-    assert(db.loadPetAuras(7) == db.loadAuras(7));
+    static foreach (Row; AliasSeq!(LegacyAuraRecord, ChargedAuraRecord))
+    {{
+        Row row;
+        row.spell = 324;
+        row.remaining = 20_000;
+        static if (is(Row == ChargedAuraRecord))
+            row.charges = 2;
+        ubyte[] bytes;
+        uint owner = 7;
+        auto rows = [row];
+        encode(bytes, owner);
+        encode(bytes, rows);
+        const method = bySignature[signature!(LegacyAuraWrites!Row.saveAuras)];
+        assert(method.owner(bytes) == owner);
+        method.carryOut(db, bytes);
+        bySignature[signature!(LegacyAuraWrites!Row.savePetAuras)].carryOut(db, bytes);
+        assert(db.loadAuras(7) == [AuraRecord(row.tupleof)]);
+        assert(db.loadPetAuras(7) == db.loadAuras(7));
+    }}
 }
 
 shared static this()
@@ -232,8 +255,12 @@ shared static this()
             table[signature!fun] = Method(__traits(identifier, fun), &carryOut!fun,
                 hasUDA!(fun, OwnedBy) ? &ownerOf!fun : null);
         }
-    static foreach (fun; AliasSeq!(LegacyAuraWrites.saveAuras, LegacyAuraWrites.savePetAuras))
-        table[signature!fun] = Method(__traits(identifier, fun), &replayLegacyAuras!fun);
+    static foreach (Row; AliasSeq!(LegacyAuraRecord, ChargedAuraRecord))
+    {
+        static foreach (fun; AliasSeq!(LegacyAuraWrites!Row.saveAuras, LegacyAuraWrites!Row.savePetAuras))
+            table[signature!fun] = Method(__traits(identifier, fun), &replayLegacyAuras!(fun, Row),
+                __traits(identifier, fun) == "saveAuras" ? &legacyAuraOwner : null);
+    }
     table[probeSignature] = Method("probe", (WorldDatabase, const(ubyte)[]) {});
     bySignature = cast(immutable) table;
 }

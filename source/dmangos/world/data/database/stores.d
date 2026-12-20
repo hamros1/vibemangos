@@ -205,6 +205,11 @@ interface ProgressStore
     /// The player's auras, replacing those saved before.
     @Queued @OwnedBy("player") @Replaces void saveAuras(uint player, const(AuraRecord)[] auras);
 
+    /// Marks applied before this hunter's latest death belong to an earlier lifetime.
+    @Queued @OwnedBy("player") void advanceHunterMarkLife(uint player);
+
+    @DatabaseRead uint loadHunterMarkLife(uint player);
+
     /// `characters.resettalents_cost` and `resettalents_time`: what the last talent reset cost, and when.
     @Queued @OwnedBy("player") void saveTalentReset(uint player, uint cost, long time);
 

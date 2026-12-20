@@ -51,6 +51,11 @@ struct Migration
 immutable Migration[] characterMigrations = [
     Migration(1, "the server's own tables, as made at start-up before migrations", characterBaseline()),
     Migration(2, "3.3.5a: a heroic dungeon copy's Titan Rune protocol (`dmangos.world.instances.titanrunes`)", titanRunes()),
+    Migration(3, "caster lifetime of a saved Hunter's Mark", [
+        "ALTER TABLE characters ADD COLUMN IF NOT EXISTS hunter_mark_life INT UNSIGNED NOT NULL DEFAULT 0",
+        "ALTER TABLE character_aura ADD COLUMN IF NOT EXISTS caster_life INT UNSIGNED NOT NULL DEFAULT 0",
+        "ALTER TABLE pet_aura ADD COLUMN IF NOT EXISTS caster_life INT UNSIGNED NOT NULL DEFAULT 0",
+    ]),
 ];
 
 /// The login database's.

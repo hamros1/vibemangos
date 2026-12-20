@@ -294,6 +294,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     /// See `dmangos.world.spells.remotespells`.
     private RemoteSpells remoteSpells_;
+    import dmangos.world.core.huntermarklifetimes : HunterMarkLifetimes;
+    private HunterMarkLifetimes hunterMarks_;
+    @property HunterMarkLifetimes hunterMarks()
+    {
+        if (hunterMarks_ is null)
+            hunterMarks_ = new HunterMarkLifetimes(this);
+        return hunterMarks_;
+    }
     /// ditto: its getter (a role, `MapWorld`, names it)
     @property RemoteSpells remoteSpells() { return remoteSpells_; }
     @property const(RemoteSpells) remoteSpells() const { return remoteSpells_; } /// ditto

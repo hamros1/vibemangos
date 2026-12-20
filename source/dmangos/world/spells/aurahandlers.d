@@ -40,6 +40,7 @@ import dmangos.world.spells.procs : ProcHit;
 import dmangos.world.spells.glyphs : glyphTick, guardianSpirit;
 import dmangos.world.spells.wotlklanded : totemTick, polymorphLook, rejuvenationJumps, roarOfSacrifice;
 import dmangos.world.spells.spelllinks : linkedAuras, linkedEnds;
+import dmangos.world.spells.huntermarks : endedHunterMarks, hunterMarkEnded, tracksHunterLifetime;
 
 /// Whether `spell` has an area aura for the whole raid (3.3.5a's `SPELL_EFFECT_APPLY_AREA_AURA_RAID`).
 bool raidAreaAura(const(imported!"dmangos.world.spells".SpellInfo)* spell)
@@ -1465,7 +1466,7 @@ package(dmangos.world):
         foreach (aura; me.state.auras.list)
             if (!aura.passive && aura.duration != 0 && (!partyAreaAura(aura.spell) || aura.caster == me.state.guid))
                 rows ~= AuraRecord(aura.caster, aura.spell.id, aura.stacks, aura.amount, aura.periodTimer,
-                    aura.maxDuration, aura.duration, aura.savedEffectMask, aura.charges);
+                    aura.maxDuration, aura.duration, aura.savedEffectMask, aura.charges, aura.casterLife);
         env.worldDatabase.saveAuras(me.state.lowGuid, rows);
     }
 
@@ -1544,6 +1545,8 @@ package(dmangos.world):
             const spell = env.worldData.spells.spell(row.spell);
             if (spell is null || row.remaining == 0 || (partyAreaAura(spell) && row.caster != me.state.guid))
                 continue;
+            if (hunterMarkEnded(me.map.world.hunterMarks, *spell, row.caster, row.casterLife, refresh: true))
+                continue;
             if (recovered && row.caster == me.state.guid && spells.recoverableChannelAura(*spell))
                 continue; // the gateway's channel checkpoint supplies its current timing
             if (ownChannelGone(*spell, row))
@@ -1552,6 +1555,7 @@ package(dmangos.world):
                 continue; // the gateway checkpoint also records dispels since the last periodic save
             auto aura = makeAura(spell, row.caster, me.state.level, row.maxDuration,
                 Aura.savedPositive(*spell, row.effectMask) ? Yes.positive : No.positive, row.amount);
+            aura.casterLife = row.casterLife;
             ubyte groundEffects;
             foreach (i, effect; spell.effect)
                 if (effect == SpellEffect.persistentAreaAura && (row.effectMask & (1 << i)))
@@ -1650,6 +1654,9 @@ package(dmangos.world):
         }
         if (me.state.auras.list.length == 0)
             return;
+        if (tracksHunterLifetime)
+            foreach (aura; endedHunterMarks(me.map.world.hunterMarks, me.state.auras.list))
+                removeAura(aura);
         AuraTick[] ticks;
         Aura[] expired, heartbeats;
 

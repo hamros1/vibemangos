@@ -27,7 +27,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes when peers must agree on message or handoff state. Classic 153 can send translated EventAI state.
-enum ushort protocolVersion = byVersion!(154, 153, 153);
+enum ushort protocolVersion = byVersion!(155, 153, 153);
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -1563,7 +1563,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = byVersion!(154, 153, 153), recordedFingerprint = 0xf51a2ba55009debbUL;
+private enum recordedVersion = byVersion!(155, 153, 153), recordedFingerprint = 0xf51a2ba55009debbUL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

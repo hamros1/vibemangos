@@ -1507,8 +1507,17 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         import std.random : uniform01;
         import dmangos.world.spells.auraapplication : channelAuraActive;
         import dmangos.world.spells.damage : crystalPrison, namedChannelTriggerEffect, namedCreatureChannelEffect;
+        import dmangos.world.spells.huntermarks : endedHunterMarks, tracksHunterLifetime;
         import dmangos.world.spells.ids : noEffect;
 
+        if (tracksHunterLifetime && map.world !is null && auras.list.length)
+        {
+            auto ended = endedHunterMarks(map.world.hunterMarks, auras.list);
+            foreach (aura; ended)
+                loseAura(aura);
+            if (ended.length)
+                map.flushCreature(this);
+        }
         AuraTick[] ticks;
         Aura[] expired, heartbeats;
         auras.update(diff, ticks, expired, heartbeats);

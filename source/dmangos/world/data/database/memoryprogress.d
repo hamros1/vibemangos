@@ -116,6 +116,9 @@ package mixin template MemoryProgressStore()
 
     void saveCorpse(const ref CorpseRecord c) { corpses[c.player] = c; }
     void saveAuras(uint player, const(AuraRecord)[] auras) { auraRows[player] = auras.dup; }
+    private uint[uint] hunterMarkLives;
+    void advanceHunterMarkLife(uint player) { hunterMarkLives[player] = loadHunterMarkLife(player) + 1; }
+    uint loadHunterMarkLife(uint player) { return hunterMarkLives.get(player, 0); }
     void saveTalentReset(uint player, uint cost, long time) { talentResets[player] = [cost, time]; }
     void saveAppearance(uint player, uint playerBytes, uint playerBytes2) { appearances[player] = [playerBytes, playerBytes2]; }
     void loadTalentReset(uint player, out uint cost, out long time)

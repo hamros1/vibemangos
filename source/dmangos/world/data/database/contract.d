@@ -299,7 +299,11 @@ private void characterExtras(WorldDatabase db, string name)
     assert(create(db, created, tutorials: false) == NameChangeResult.saved, where);
     assert(create(db, friend, tutorials: false) == NameChangeResult.saved, where);
 
-    const aura = AuraRecord(0xF130_0000_0000_0001, 1243, 2, [3, 0, -4], [0, 1500, 0], 1_800_000, 90_000, 5, 1);
+    assert(db.loadHunterMarkLife(9201) == 0 && db.loadHunterMarkLife(9202) == 0, where);
+    db.advanceHunterMarkLife(9201);
+    db.advanceHunterMarkLife(9201);
+    assert(db.loadHunterMarkLife(9201) == 2 && db.loadHunterMarkLife(9202) == 0, where);
+    const aura = AuraRecord(9201, 1130, 2, [3, 0, -4], [0, 1500, 0], 1_800_000, 90_000, 5, 1, 2);
     db.saveAuras(9201, [aura]);
     assert(db.loadAuras(9201) == [aura], format!"%s: %s"(where, db.loadAuras(9201)));
     db.savePetAuras(77_001, [aura]);

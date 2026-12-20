@@ -466,6 +466,18 @@ final class CharacterStatements
         replaceAuras!"character_aura"(player, auras);
     }
 
+    void advanceHunterMarkLife(uint player)
+    {
+        characters.execute!"UPDATE characters SET hunter_mark_life = hunter_mark_life + 1 WHERE guid = ?"(player);
+    }
+
+    uint loadHunterMarkLife(uint player)
+    {
+        struct LifeRow { @Column("hunter_mark_life") uint life; }
+        const rows = characters.select!(LifeRow, "FROM characters WHERE guid = ?")(player);
+        return rows.length ? rows[0].life : 0;
+    }
+
     /**
      * An owner's aura rows in `table` (`character_aura`, `pet_aura`: the same columns) replaced by `auras`, in one
      * transaction; a duplicate row (one spell from one caster twice) is skipped, not the whole save refused. One
@@ -478,9 +490,9 @@ final class CharacterStatements
             foreach (ref a; auras)
                 characters.execute!("INSERT IGNORE INTO " ~ table ~ " (guid, caster_guid, item_guid, spell, stackcount, "
                     ~ "remaincharges, basepoints0, basepoints1, basepoints2, periodictime0, periodictime1, periodictime2, "
-                    ~ "maxduration, remaintime, effIndexMask) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")(owner,
+                    ~ "maxduration, remaintime, effIndexMask, caster_life) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")(owner,
                     a.caster, a.spell, a.stacks, a.charges, a.amount[0], a.amount[1], a.amount[2], a.periodTimer[0],
-                    a.periodTimer[1], a.periodTimer[2], a.maxDuration, a.remaining, a.effectMask);
+                    a.periodTimer[1], a.periodTimer[2], a.maxDuration, a.remaining, a.effectMask, a.casterLife);
         });
     }
 

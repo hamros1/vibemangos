@@ -21,6 +21,7 @@ import dmangos.world.objects.respawns : ObjectRespawns;
 import dmangos.world.objects.scriptrunner : ObjectScripts;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.spells.remotespells : RemoteSpells;
+import dmangos.world.core.huntermarklifetimes : HunterMarkLifetimes;
 import dmangos.world.core.scriptworld : ScriptWorld;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.data.worlddata : SpawnDataTemplate;
@@ -68,6 +69,7 @@ interface MapSystems
     @property ObjectRespawns objectRespawns(); ///
     @property ObjectScripts objectScripts(); ///
     @property RemoteSpells remoteSpells(); ///
+    @property HunterMarkLifetimes hunterMarks(); ///
     @property Groups groups(); ///
     @property GroupRelay groupRelay(); ///
     @property ServiceHost services(); /// the cluster services this node hosts and calls

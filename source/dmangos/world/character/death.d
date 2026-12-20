@@ -332,6 +332,11 @@ package(dmangos.world):
             me.state.markAchievement(AchievementMark.died);
         me.state.values.setHealth(0u);
         me.state.deathState = DeathState.corpse;
+        import dmangos.world.creatures.pethandlers : classHunter;
+        import dmangos.world.spells.huntermarks : tracksHunterLifetime;
+
+        if (tracksHunterLifetime && me.state.classId == classHunter)
+            me.map.world.hunterMarks.casterDied(me.state.lowGuid);
         gmActions.sendMovementOrder(MoveOrder.root);
         me.state.values.set!UNIT_DYNAMIC_FLAGS(0u);
         // Released anyway after six minutes, but in a dungeon, a raid or a battleground: patch 1.11 "removed" the

@@ -476,6 +476,7 @@ struct AuraRecord
     int remaining;       /// `remaintime`: -1 until cancelled
     uint effectMask;     /// `effIndexMask`
     uint charges;        /// Remaining proc charges. Older rows have zero.
+    uint casterLife;     /// Death generation for a Classic Hunter's Mark.
 }
 
 /// An `instance` row.
