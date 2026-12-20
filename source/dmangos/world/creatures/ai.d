@@ -1628,10 +1628,13 @@ private:
             spellListTimers[pick] = 1000; // no one to cast it at now: try again in a second
             return;
         }
+        // An instant spell's script can clear or replace the list, as Midnight does while mounting.
+        auto timers = spellListTimers;
+        auto events = script;
         const casting = castSpell(spell, target, 0);
-        spellListTimers[pick] = casting ? span(e.repeatMin, e.repeatMax) : 500;
-        if (casting && script !is null)
-            script.spellListCast(this, target, e.spell);
+        timers[pick] = casting ? span(e.repeatMin, e.repeatMax) : 500;
+        if (casting && me.alive && events !is null && events is script)
+            events.spellListCast(this, target, e.spell);
     }
 
     package(dmangos.world) bool testCombatSpell(const ref SpellListEntry row)
