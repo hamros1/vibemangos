@@ -131,7 +131,6 @@ content/stormpeaks_questspells.d 1 0
 content/stormpeaks_wyrm.d 1 0
 content/stratholme.d 3 0
 content/tamingrods.d 1 0
-content/tbcspellsc.d 0 2
 content/tournament_duels.d 1 0
 content/trialanubarak.d 1 0
 content/trialbeasts.d 1 0

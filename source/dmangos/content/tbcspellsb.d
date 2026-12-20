@@ -19,31 +19,6 @@ module dmangos.content.tbcspellsb;
 import dmangos.scripting;
 
 /**
- * Inoculate Nestlewood Owlkin (29528, the Inoculating Crystal): only at a Nestlewood Owlkin (16518); its three seconds
- * run out, it is an Inoculated Nestlewood Owlkin (16534), the player's credit for one, and it goes 15 seconds on.
- */
-@spell("spell_inoculate_nestlewood_owlkin")
-struct InoculateNestlewoodOwlkin
-{
-    enum uint owlkin = 16_518, inoculated = 16_534;
-
-    void on(ref SpellContext it, const ref CastChecked e)
-    {
-        if (!e.target.isCreature || e.target.entry != owlkin)
-            it.refuse();
-    }
-
-    void on(ref SpellContext it, const ref AuraEnded e)
-    {
-        if (e.effect != 0 || !e.expired || !e.target.isCreature || !it.changeEntry(e.target, inoculated))
-            return;
-        if (e.caster.isPlayer)
-            it.killCredit(e.caster, inoculated);
-        it.despawn(e.target, 15_000);
-    }
-}
-
-/**
  * Quest - Healing Salve (29314, the Healing Salve): only at a Debilitated Mag'har Grunt (16847); its aura on the grunt,
  * the player's Quest - Healing Salve Dummy (29319) follows at it.
  */

@@ -30,7 +30,6 @@
  */
 module dmangos.content.tbcspellsc;
 
-import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
 
 // ---------------------------------------------------------------------------
@@ -69,48 +68,6 @@ struct RechargingBattery
 unittest
 {
     assert(RechargingBattery.worn(34, 100) && !RechargingBattery.worn(35, 100) && !RechargingBattery.worn(1, 0));
-}
-
-/**
- * Tag Murloc (30877, the Murloc Tagger's, Bloodmyst Isle): on a Blacksilt Scout (17326) its
- * tagger tags it (the dummy, 30875), and it is a Tagged Blacksilt Scout (17654); the tag run out, the tagged scout is
- * gone. "Catch and Release" (9629) counts the cast at a Blacksilt Scout in 2.4.3, at a tagged one in 3.3.5a: so it
- * turns after that credit in the one, before it in the other.
- */
-@spell("spell_tag_murloc") @spellIds(30_877)
-struct TagMurloc
-{
-    enum uint blacksiltScout = 17_326, taggedScout = 17_654, tagDummy = 30_875;
-
-    void on(ref SpellContext it, const ref AuraApplied e)
-    {
-        if (e.effect == 0 && e.target.entry == blacksiltScout && e.caster)
-            it.castSpell(e.caster, tagDummy, e.target);
-    }
-
-    /// Told once the cast has given its quest credit.
-    void on(ref SpellContext it, const ref SpellLanded e)
-    {
-        if (!isWotlk && !e.missed && e.target.entry == blacksiltScout)
-            it.changeEntry(e.target, taggedScout);
-    }
-
-    void on(ref SpellContext it, const ref AuraEnded e)
-    {
-        if (e.effect == 0 && e.target.entry == blacksiltScout) // (its guid's entry: the scout it was, tagged since)
-            it.despawn(e.target);
-    }
-}
-
-/// Tag Murloc's dummy (30875): the Blacksilt Scout it strikes is a Tagged Blacksilt Scout (17654) at once (3.3.5a).
-@spell("spell_tag_murloc_dummy") @spellIds(30_875)
-struct TagMurlocDummy
-{
-    void on(ref SpellContext it, const ref EffectHit e)
-    {
-        if (isWotlk && e.target.entry == TagMurloc.blacksiltScout)
-            it.changeEntry(e.target, TagMurloc.taggedScout);
-    }
 }
 
 /**
