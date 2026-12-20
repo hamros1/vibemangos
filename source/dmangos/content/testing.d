@@ -324,6 +324,7 @@ final class TestObject : GameObjectHost
     bool hostHasAura(EntityRef, uint) { return false; }
     uint hostRandom(uint below) { return below ? randomValue % below : 0; }
     uint hostMinuteOfDay() { return minute; }
+    uint hostSecondOfDay() { return minute * 60; }
     uint hostAreaId() { return area; }
     ubyte gameEventStage = 1;
     ubyte hostGameEventStage() { return gameEventStage; }

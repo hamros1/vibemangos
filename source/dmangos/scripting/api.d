@@ -1247,6 +1247,7 @@ interface GameObjectHost
     bool hostHasAura(EntityRef who, uint spell);
     uint hostRandom(uint below);
     uint hostMinuteOfDay();
+    uint hostSecondOfDay();
     uint hostAreaId();
 
     // The war effort:
@@ -1426,6 +1427,12 @@ struct GameObjectContext
 
     /// The server's local time of day, in minutes since midnight (the bells toll the hours).
     @property uint minuteOfDay() { return host.hostMinuteOfDay(); }
+
+    /// The realm's local time of day, in seconds since midnight.
+    @property uint secondOfDay() { return host.hostSecondOfDay(); }
+
+    /// Whether a game event is active on this realm.
+    bool gameEventActive(uint event) { return host.hostGameEventActive(event, holiday: false); }
 
     /// The area (`AreaTable.dbc`) it stands in, as the map's terrain has it; 0 if unknown.
     @property uint areaId() { return host.hostAreaId(); }

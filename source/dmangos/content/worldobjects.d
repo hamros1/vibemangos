@@ -78,6 +78,74 @@ struct Bells
     }
 }
 
+/// New Year's hourly fireworks in Booty Bay, Stormwind and Thunder Bluff. The show and its midnight encore
+/// use the same local clock as the event. The launch pace, colors and finale follow VMaNGOS's Cheer Speaker.
+@gameObject("go_new_year_cheer_speaker")
+struct NewYearCheerSpeaker
+{
+    enum uint newYear = 6, showSeconds = 600, finaleAt = 630;
+    static immutable uint[] large = [180_707, 180_708, 180_722, 180_723, 180_725, 180_726,
+        180_729, 180_731, 180_733, 180_737, 180_739, 180_741];
+    static immutable uint[] small = [180_703, 180_704, 180_720, 180_721, 180_724, 180_727,
+        180_728, 180_730, 180_736, 180_738, 180_740];
+
+    enum Step : ubyte { launch }
+    Schedule!Step steps;
+    uint hour = uint.max, next;
+    bool showing, finale;
+
+    void on(ref GameObjectContext it, const ref Spawned e)
+    {
+        steps.every(Step.launch, 1.seconds);
+    }
+
+    void on(ref GameObjectContext it, Step step)
+    {
+        if (!it.gameEventActive(newYear))
+            return;
+        const day = it.secondOfDay, elapsed = day % 3600;
+        if (hour != day / 3600)
+        {
+            hour = day / 3600;
+            next = 0;
+            showing = false;
+            finale = false;
+            if (elapsed < 10)
+                cheer(it);
+        }
+        if (elapsed < showSeconds && elapsed >= next)
+        {
+            showing = true;
+            firework(it, big: it.random(cast(uint)(large.length + small.length)) < large.length);
+            next = elapsed + 1 + it.random(2);
+        }
+        else if (elapsed >= showSeconds && showing)
+        {
+            showing = false;
+            cheer(it);
+        }
+        if (!finale && hour == 0 && elapsed >= finaleAt && elapsed < finaleAt + 3)
+        {
+            finale = true;
+            cheer(it);
+            foreach (_; 0 .. 10)
+                firework(it, big: true);
+        }
+    }
+
+    private static void cheer(ref GameObjectContext it) { it.playSound(8571 + it.random(4)); }
+
+    private static void firework(ref GameObjectContext it, bool big)
+    {
+        const colors = big ? large : small;
+        auto at = it.location;
+        at.x += cast(int) it.random(39) - 19;
+        at.y += cast(int) it.random(39) - 19;
+        at.z += 27 + it.random(13);
+        it.summonObject(colors[it.random(cast(uint) colors.length)], at, 2);
+    }
+}
+
 /// The Darkmoon Faire's music, played again every five seconds.
 @gameObject("go_darkmoon_faire_music")
 struct DarkmoonFaireMusic

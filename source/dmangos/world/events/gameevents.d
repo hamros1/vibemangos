@@ -662,6 +662,14 @@ void scheduleFor(ref GameEvent e, long today)
         auto s = SysTime.fromUnixTime(e.start, LocalTime()), t = SysTime.fromUnixTime(e.end, LocalTime());
         s.year = now.year;
         t.year = now.year;
+        // A season that ends next year still belongs to the preceding occurrence on its January days.
+        if (t <= s)
+        {
+            if (now < t)
+                s.year = now.year - 1;
+            else
+                t.year = now.year + 1;
+        }
         e.start = s.toUnixTime;
         e.end = t.toUnixTime;
         break;
@@ -711,6 +719,32 @@ void scheduleFor(ref GameEvent e, long today)
             e.length = e.occurence = days * 24 * 60;
         }
         break;
+    }
+}
+
+unittest
+{
+    long local(int year, int month, int day, int hour, int minute = 0)
+    {
+        return SysTime(DateTime(year, month, day, hour, minute, 0), LocalTime()).toUnixTime;
+    }
+
+    const template_ = GameEvent(6, ScheduleType.yearly, local(2020, 12, 31, 18), local(2021, 1, 1, 6),
+        365 * 24 * 60, 12 * 60);
+    foreach (year; [2024, 2026, 2027])
+    {
+        foreach (clock; [local(year, 12, 31, 18, 1), local(year + 1, 1, 1, 0, 10)])
+        {
+            GameEvent event = template_;
+            scheduleFor(event, clock);
+            assert(event.activeAt(clock) && event.start == local(year, 12, 31, 18));
+        }
+        foreach (clock; [local(year, 12, 31, 17, 59), local(year + 1, 1, 1, 6, 1)])
+        {
+            GameEvent event = template_;
+            scheduleFor(event, clock);
+            assert(!event.activeAt(clock));
+        }
     }
 }
 

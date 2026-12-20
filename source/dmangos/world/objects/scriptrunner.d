@@ -344,12 +344,15 @@ final class ObjectScripts
             return below == 0 ? 0 : uniform(0, below);
         }
 
-        uint hostMinuteOfDay()
-        {
-            import std.datetime.systime : Clock;
+        uint hostMinuteOfDay() { return hostSecondOfDay() / 60; }
 
-            const now = Clock.currTime();
-            return now.hour * 60 + now.minute;
+        uint hostSecondOfDay()
+        {
+            import std.datetime.systime : SysTime;
+            import std.datetime.timezone : LocalTime;
+
+            const now = SysTime.fromUnixTime(env.unixTime, LocalTime());
+            return now.hour * 3600 + now.minute * 60 + now.second;
         }
 
         uint hostAreaId()
