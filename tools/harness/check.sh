@@ -184,6 +184,9 @@ if [ -d "$H/mariadb-data/wotlkworld" ] && [ -d "$H/mariadb-data/tdb335" ] && [ -
         || { echo "FAIL: the 3.3.5a world lost something, or has a script's name without its script"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 fi
 stage "every world statement the server can make, accepted by our database (tools/world/sql-check.py)"
+# Keep the gameplay fixtures on this revision's fixes, including when a separate scratch world is selected.
+real_test_world=${REAL_TEST_WORLD:-$WORLD_DB_NAME}
+db_world "$real_test_world" "$UPSTREAM_DB_NAME" "$WORLD_FIXES" || exit 1
 [ -d "$H/mariadb-data/tbcmangos" ] && { db_world tbcworld tbcmangos tbc || exit 1; }
 tbc_test_world=${TBC_TEST_WORLD:-tbcworld}
 if [ -d "$TBC_CLIENT_DATA/dbc" ] && [ -d "$H/mariadb-data/$tbc_test_world" ]; then
@@ -208,7 +211,7 @@ if [ -d "$TBC_CLIENT_DATA/dbc" ] && [ -d "$H/mariadb-data/$tbc_test_world" ]; th
     done
     [ -z "$rules_failed" ] || { kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 fi
-for version in "ClientTbc tbcworld" "Client1121 $WORLD_DB_NAME"; do
+for version in "ClientTbc tbcworld" "Client1121 $real_test_world"; do
     set -- $version
     "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root -e "USE $2" 2>/dev/null || continue
     (cd "$REPO" && with_build_lock dmd -o- -verrors=0 -version=DumpSql -version=Have_dmangos -version=$1 -Isource -i=dmangos \
@@ -239,7 +242,7 @@ fi
 if [ $mode != fast ]; then
     stage "spells a player can learn, against what the server does"
     python3 "$REPO/tools/harness/spell-audit.py" env LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" \
-        -S "$SOCK" -u root "$WORLD_DB_NAME" -- "$CLIENT_DATA/dbc" || { echo "FAIL: a learnable spell does what the server does not"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
+        -S "$SOCK" -u root "$real_test_world" -- "$CLIENT_DATA/dbc" || { echo "FAIL: a learnable spell does what the server does not"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 fi
 stage "the tests on the real data (dmangos.world.tests.realspelltests, the sweeps of every learnable spell and every"
 echo "   spell a creature casts, their known failures in tools/harness/realspell-known.txt and realnpc-known.txt)"
@@ -249,7 +252,7 @@ shards=${CHECK_REAL_SHARDS:-$(jobs_for 2)}
 pids=""
 for i in $(seq 0 $((shards - 1))); do
     DMANGOS_TEST_MODULES="$modules" DMANGOS_TEST_SHARD="$i/$shards" \
-        DMANGOS_REAL_DATA="$CLIENT_DATA|$MYSQL_LIB|$(db_info "$WORLD_DB_NAME")" "$U/test" > "$U/real-$i.log" 2>&1 &
+        DMANGOS_REAL_DATA="$CLIENT_DATA|$MYSQL_LIB|$(db_info "$real_test_world")" "$U/test" > "$U/real-$i.log" 2>&1 &
     pids="$pids $!"
 done
 failed=0
