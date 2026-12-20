@@ -22,7 +22,7 @@ world/data/spawnphases.d 2
 world/data/worldcatalog.d 4
 world/data/worlddata.d 205
 world/main.d 1
-world/social/dungeonfinder.d 7
+world/social/dungeonfinder.d 4
 world/spells/package.d 21
 world/spells/serverspells.d 4
 world/spells/spelllinks.d 5

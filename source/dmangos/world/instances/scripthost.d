@@ -470,6 +470,7 @@ final class InstanceScript : InstanceHost
     private void delegate()[] pending; // events its actions caused, for after it
     private bool waitForPlayer;
     private uint completeMask; /// DungeonEncounter.dbc bits of scripted credits.
+    private uint dungeonCreditsSent;
     private bool drainingEvents, needsCheckpoint;
 
     /// Its schedules, `ms` milliseconds on (nothing to do when none is pending).
@@ -632,6 +633,13 @@ final class InstanceScript : InstanceHost
         const durable = needsCheckpoint;
         needsCheckpoint = false;
         save(durable);
+        const toCredit = completeMask & ~dungeonCreditsSent;
+        if (toCredit && !summonsPending && map !is null && map.world !is null)
+        {
+            import dmangos.world.social.dungeonfinder : dungeonFinderEncounter;
+
+            dungeonCreditsSent |= dungeonFinderEncounter(map.world, map, toCredit);
+        }
     }
 
     private void updateCheckpointActors(ref InstanceContext context)

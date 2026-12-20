@@ -5,6 +5,7 @@
 module dmangos.content.ramparts;
 
 import core.time : Duration;
+import dmangos.clientversion : byVersion;
 import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry;
 
@@ -153,6 +154,8 @@ struct Ramparts
         if (riderDead && dragonDead && finale == EncounterState.inProgress)
         {
             finale = EncounterState.done;
+            static if (byVersion!(false, false, true))
+                copy.completeEncounter(2); // Vazruden the Herald's bit in build 12340, in both modes.
             copy.respawnObject(copy.heroic ? 185_169 : 185_168, 3600);
         }
         copy.checkpoint();

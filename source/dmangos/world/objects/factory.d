@@ -4,6 +4,7 @@
  */
 module dmangos.world.objects.factory;
 
+import dmangos.clientversion : byVersion;
 import dmangos.scripting.registry : ScriptKind, ScriptRuntime;
 import dmangos.world.character : PlayerDirectory;
 import dmangos.world.data.worlddata : WorldData;
@@ -62,12 +63,13 @@ final class GameObjectFactory
                 go.scripts = scripts;
                 go.behaviour = scripts.create(ScriptKind.gameObject, *name);
             }
-        version (ClientTbc) armAreaTrap(go);
+        static if (byVersion!(false, true, true))
+            armAreaTrap(go);
         return go;
     }
 
     /// A summoned trap with no proximity trigger can cast around itself on its template's clock.
-    /// Ramparts' three Liquid Fire templates give one second in 16.16 format (data6).
+    /// Ramparts' Liquid Fire templates give one second in data6, encoded for each build by autoCloseMs.
     private void armAreaTrap(GameObject go)
     {
         import dmangos.world.objects : temporaryCounterStart;

@@ -1,7 +1,9 @@
-/// Hellfire Ramparts encounters on the 2.4.3 Spell.dbc and imported world, with in-memory characters.
+/// Hellfire Ramparts encounters on the real Spell.dbc and imported world, with in-memory characters.
 module dmangos.world.tests.realrules_ramparts;
 
-version (ClientTbc):
+import dmangos.clientversion : byVersion;
+
+static if (byVersion!(false, true, true)):
 
 import dmangos.world.tests.encountertestparty : Party;
 import dmangos.world.data.clientdata : ClientData;
@@ -64,12 +66,51 @@ private void riderAndDragon(WorldData data, ClientData client, bool heroic)
     party.waitUntil(() => party.hasObject(heroic ? 182533 : 181890), 4, "ground fireball leaves Liquid Fire");
     const chest = heroic ? 185169 : 185168;
     auto first = heroic ? dragon : rider, last = heroic ? rider : dragon;
+    static if (byVersion!(false, false, true))
+    {
+        const dungeon = heroic ? 188 : 136;
+        const slot = client.lfgDungeons.lookup(dungeon).slot;
+        auto group = party.world.groups.of(party.players[0].character.state.guid);
+        group.formedForDungeon(slot, null, null);
+    }
     party.hit(first, first.values.health);
     party.tick();
-    assert(!party.hasObject(chest));
+    assert(!party.hasObject(chest), "one death must not spawn the chest");
+    static if (byVersion!(false, false, true))
+    {
+        assert(!(party.world.dungeons.encountersDone(party.map.instanceId) & 4), "one death must not complete the encounter");
+        assert(!(group.dungeonFlags & 2), "one death must not complete the Dungeon Finder run");
+    }
     party.hit(last, last.values.health);
     party.waitUntil(() => party.hasObject(chest), 5, "both deaths unlock the difficulty's chest");
     assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 17307) == EncounterState.done);
+    static if (byVersion!(false, false, true))
+    {
+        assert(party.world.dungeons.encountersDone(party.map.instanceId) & 4);
+        party.waitUntil(() => (group.dungeonFlags & 2) != 0, 3, "both deaths complete the Dungeon Finder run");
+        lootRewardChest(party, chest);
+    }
+}
+
+version (ClientWotlk)
+private void lootRewardChest(Party party, uint chest)
+{
+    import dmangos.protocol.spell : ClientCastSpell, SpellTargets, TargetFlags;
+    import dmangos.world.objects.gameobject : GameObject;
+
+    GameObject reward;
+    foreach (object; party.map.objectsNear(party.players[0].character.state.position, 800))
+        if (auto go = cast(GameObject) object)
+            if (go.spawn.entry == chest)
+            {
+                reward = go;
+                break;
+            }
+    assert(reward !is null);
+    party.move(0, reward.position);
+    const opening = ClientCastSpell(1, 6_247, 0, SpellTargets(mask: TargetFlags.gameObject, gameObject: reward.guid)).encode();
+    party.players[0].fromHome(cast(ushort) opening.opcode, opening.body_);
+    party.waitUntil(() => reward.loot !is null && reward.loot.items.length != 0, 8, "the reward chest opens with loot");
 }
 
 void checkRamparts(WorldData data, ClientData client)
@@ -80,4 +121,15 @@ void checkRamparts(WorldData data, ClientData client)
     omor(data, client, true);
     riderAndDragon(data, client, false);
     riderAndDragon(data, client, true);
+}
+
+version (ClientWotlk) version (unittest) unittest
+{
+    import dmangos.world.tests.realspelltests : RealWorld, haveRealData;
+
+    if (haveRealData())
+    {
+        auto lab = RealWorld.make();
+        checkRamparts(lab.context.worldData, lab.context.editClientData);
+    }
 }

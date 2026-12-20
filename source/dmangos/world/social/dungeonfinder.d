@@ -72,6 +72,11 @@ private struct DungeonGearRow
     uint mapId, difficulty, itemLevel;
 }
 
+private struct DungeonFinaleRow
+{
+    uint id, creditType, creditEntry, lastOfDungeon;
+}
+
 /// Random dungeon rewards, what finishes each dungeon, and equipment requirements by map and difficulty.
 struct DungeonFinderData
 {
@@ -82,6 +87,8 @@ struct DungeonFinderData
     uint[][uint] finishedByKill;
     /// ... and those whose last encounter is credited by a spell landing on the players (a script's, at its end).
     uint[][uint] finishedBySpell;
+    /// Multi-actor finales credited by the instance script, keyed by DungeonEncounter.dbc ID.
+    uint[uint] finishedByEncounter;
 
     /// Loads them from `world` (none before 3.3.5a).
     static DungeonFinderData load(C)(C world)
@@ -96,10 +103,16 @@ struct DungeonFinderData
                     row.get!uint(3));
         static if (isWotlk)
         {
-            foreach (row; world.query!("SELECT credit_type, credit_entry, last_of_dungeon FROM instance_encounter "
-                    ~ "WHERE credit_type IN (0, 1) AND last_of_dungeon <> 0")())
-                (row.get!uint(0) ? data.finishedBySpell : data.finishedByKill).require(row.get!uint(1), null)
-                    ~= row.get!uint(2);
+            foreach (row; world.queryAs!(DungeonFinaleRow,
+                "SELECT id, credit_type, credit_entry, last_of_dungeon FROM instance_encounter "
+                ~ "WHERE credit_type IN (0, 1, 2) AND last_of_dungeon <> 0")())
+            {
+                if (row.creditType == 2)
+                    data.finishedByEncounter[row.id] = row.lastOfDungeon;
+                else
+                    (row.creditType ? data.finishedBySpell : data.finishedByKill).require(row.creditEntry, null)
+                        ~= row.lastOfDungeon;
+            }
             foreach (row; world.queryAs!(DungeonGearRow, "SELECT map_id, difficulty, item_level FROM dungeon_finder_gear")())
                 data.requiredItemLevels[[row.mapId, row.difficulty]] = row.itemLevel;
         }
@@ -186,6 +199,36 @@ void dungeonFinderSpell(MapWorld, Map)(MapWorld world, Map map, uint spell, ulon
 {
     if (const finishes = spell in world.worldData.quests.dungeonFinder.finishedBySpell)
         dungeonFinished(world, map, *finishes, target);
+}
+
+/// Finish a formed Dungeon Finder group's scripted encounter once its final bit has been recorded by the instance.
+uint dungeonFinderEncounter(MapWorld, Map)(MapWorld world, Map map, uint bits)
+{
+    const finishes = world.worldData.quests.dungeonFinder.finishedByEncounter;
+    uint waiting;
+    foreach (ref row; world.clientData.dungeonEncounters.rows)
+    {
+        if (row.mapId != map.id || row.difficulty != map.difficulty || row.bit >= 32 || !(bits & (1u << row.bit)))
+            continue;
+        if (const dungeon = row.id in finishes)
+        {
+            if (const who = memberOfDungeonGroup(world, map, *dungeon))
+                dungeonFinished(world, map, [*dungeon], who);
+            else
+                waiting |= 1u << row.bit;
+        }
+    }
+    return bits & ~waiting;
+}
+
+private ulong memberOfDungeonGroup(MapWorld, Map)(MapWorld world, Map map, uint dungeon)
+{
+    foreach (player; map.playersNow())
+        if (player.state !is null)
+            if (auto group = world.groups.of(player.state.guid))
+                if ((group.dungeonSlot & 0xFF_FFFF) == dungeon)
+                    return player.state.guid;
+    return 0;
 }
 
 /**
