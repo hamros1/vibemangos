@@ -1523,6 +1523,21 @@ final class InstanceScript : InstanceHost
         return ActionResult.ok;
     }
 
+    EntityRef hostSummonOnPath(uint entry, uint pathId, uint despawnMs, bool run)
+    {
+        const store = env.worldData.waypoints;
+        if (store is null)
+            return EntityRef.init;
+        const path = store.pathFor(entry, 0, pathId, fromTable: false);
+        if (!path.length)
+            return EntityRef.init;
+        const first = path[0];
+        auto entity = hostSummon(entry, Location(first.x, first.y, first.z, first.orientation), despawnMs, EntityRef.init);
+        if (entity)
+            hostWalkPath(entity, pathId, run);
+        return entity;
+    }
+
     bool hostHasAura(EntityRef creature, uint spell)
     {
         if (creature.isPlayer && map !is null)

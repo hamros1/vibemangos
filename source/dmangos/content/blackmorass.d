@@ -21,7 +21,7 @@
 ///   frenzy's emote. The Time Rift is the dungeon's: its script only keeps it still.
 ///
 /// Approximations: the creatures walk straight to Medivh (CMaNGOS: waypoint paths), Sa'at stays a quest giver
-/// during the event, the crystals and beams of the portal and the orcs marching through it are left out, and
+/// during the event, the moving portal beams are left out, and
 /// Medivh is back 30 seconds after a loss (CMaNGOS: his respawn time). In 2.4.3, the bosses banish Time Keepers.
 module dmangos.content.blackmorass;
 
@@ -32,17 +32,19 @@ private enum : uint
 {
     medivh = 15_608, saat = 20_201, timeRift = 17_838, aeonus = 17_881, deja = 17_879, temporus = 17_880,
     infiniteChronoLord = 21_697, infiniteTimereaver = 21_698, whelp = 21_818, timeKeeper = 17_918,
-    darkPortal = 185_103,
+    darkPortal = 185_103, enforcer = 17_023, portalDummy = 18_625, portalCrystal = 18_553,
     openingTheDarkPortal = 10_297, theMastersTouch = 9836,
     eventShown = 2541, shieldState = 2540, riftState = 2784, // the event's frame (world states)
 }
 private enum : uint
 {
     medivhChannel = 31_556, riftChannel = 31_387, corrupt = 31_326, corruptAeonus = 37_853, demonicRunes = 32_570,
-    banishTimeKeeper = 31_550,
+    banishTimeKeeper = 31_550, summonCrystal = 32_564, shatterCrystals = 32_589, crystalBurst = 32_614,
 }
 private enum Tag atMedivh = tag!"blackmorass.at_medivh", atEntrance = tag!"blackmorass.at_entrance",
     credit = tag!"blackmorass.credit", questGiver = tag!"blackmorass.quest_giver", slain = tag!"blackmorass.slain";
+private enum Tag openGate = tag!"blackmorass.open_gate", orcsRetreat = tag!"blackmorass.retreat";
+private enum tbcPortalScene = byVersion!(0, 1, 0);
 
 /// Where the rifts open (CMaNGOS-tbc `afPortalLocation`).
 private immutable Location[4] riftPlaces = [Location(-2030.832, 7024.944, 23.07182, 3.141593),
@@ -71,15 +73,20 @@ private struct Corrupter
 @instance("instance_dark_portal")
 struct BlackMorass
 {
-    enum Step : ubyte { tick, nextRift, win, questGiver, medivhBack }
+    enum Step : ubyte { tick, nextRift, win, questGiver, medivhBack, reopen }
+    enum MarchStep : ubyte { enter, retreat }
     Schedule!(Step, 6) steps;
     EncounterState portal;
     bool dejaDied, temporusDied;
-    @transient EntityRef keeperOfMedivh, sentinel;
+    @transient EntityRef keeperOfMedivh, sentinel, sceneryCaster;
     @transient uint shield, rifts, lastPlace, drainThirds, weakCalls;
     @transient OpenRift[] open;
     @transient Corrupter[] corrupters;
     @transient bool welcomed;
+    @transient EntityRef[] crystals;
+    @transient uint scenerySeconds;
+    @transient Schedule!MarchStep march;
+    @transient ubyte formation;
 
     void on(ref InstanceContext copy, const ref Restored e)
     {
@@ -87,11 +94,11 @@ struct BlackMorass
             portal = EncounterState.done;
         else if (portal == EncounterState.inProgress)
             portal = EncounterState.notStarted;
-        if (portal != EncounterState.done)
-        {
-            steps.clear();
+        steps.clear();
+        if (portal == EncounterState.done)
+            steps.after(Step.reopen, 1.msecs);
+        else
             copy.respawnKilled(medivh); // (lost, he was to come back by a step that knew him)
-        }
     }
 
     void on(ref InstanceContext copy, const ref CreatureLoaded e)
@@ -104,6 +111,13 @@ struct BlackMorass
         }
         else if (e.creature.entry == saat)
             sentinel = e.creature;
+        else static if (tbcPortalScene)
+        {
+            if (e.creature.entry == portalDummy)
+                sceneryCaster = e.creature;
+            else if (e.creature.entry == portalCrystal && e.summoned && portal == EncounterState.inProgress)
+                crystals ~= e.creature;
+        }
     }
 
     void on(ref InstanceContext copy, const ref Signal e)
@@ -124,6 +138,7 @@ struct BlackMorass
         shield = 100;
         rifts = drainThirds = weakCalls = 0;
         lastPlace = uint.max;
+        scenerySeconds = 0;
         open = null;
         corrupters = null;
         copy.say(keeperOfMedivh, -1_269_020); // "The time has come! Gul'dan, order your warlocks..."
@@ -150,6 +165,13 @@ struct BlackMorass
         case Step.win:
             copy.say(keeperOfMedivh, -1_269_026); // "I am grateful for your aid, champions."
             copy.respawnObject(darkPortal, 7 * 24 * 3600);
+            static if (tbcPortalScene)
+            {
+                copy.setFacing(keeperOfMedivh, 6.266f);
+                copy.signal(keeperOfMedivh, openGate);
+                formation = 0;
+                march.after(MarchStep.enter, 17_500.msecs);
+            }
             steps.after(Step.questGiver, 16_700.msecs);
             break;
         case Step.questGiver:
@@ -158,7 +180,32 @@ struct BlackMorass
         case Step.medivhBack:
             copy.respawnCreature(keeperOfMedivh);
             break;
+        case Step.reopen:
+            copy.respawnObject(darkPortal, 7 * 24 * 3600);
+            break;
         }
+    }
+
+    /// The imported paths lead each squad through the opened portal, wait for the herald and lead them back.
+    void on(ref InstanceContext copy, MarchStep step)
+    {
+        if (step == MarchStep.retreat)
+        {
+            copy.signal(keeperOfMedivh, orcsRetreat);
+            return;
+        }
+
+        enum uint squadSize = 6;
+        foreach (path; 1 + formation * squadSize .. 1 + (formation + 1) * squadSize)
+            if (auto orc = copy.summonOnPath(enforcer, path, 80_000, run: true))
+            {
+                copy.setFaction(orc, Faction.friendly);
+                copy.unitFlags(orc, UnitFlag.notAttackable | UnitFlag.untargetable);
+            }
+        if (++formation < 4)
+            march.after(MarchStep.enter, (formation == 1 ? 2_000 : 2_400).msecs);
+        else
+            march.after(MarchStep.retreat, 18.seconds);
     }
 
     /// The next rift, at a place other than the last one's, with its keeper.
@@ -210,6 +257,10 @@ struct BlackMorass
     /// Each second: what the open rifts send, the creatures on their way, and what corrupting costs the shield.
     private void tick(ref InstanceContext copy)
     {
+        static if (tbcPortalScene)
+            if (sceneryCaster && scenerySeconds < 11 && scenerySeconds++ % 5 == 0)
+                copy.castSpell(sceneryCaster, summonCrystal);
+
         foreach (ref r; open)
             if ((r.nextMs -= 1000) <= 0)
             {
@@ -237,13 +288,35 @@ struct BlackMorass
         shield = lost >= shield ? 0 : shield - lost;
         copy.worldState(shieldState, shield);
         while (weakCalls < 3 && shield < 100 - 25 * (weakCalls + 1))
+        {
             // 75, 50, 25: "Champions! My shield grows weak!"
             copy.say(keeperOfMedivh, -1_269_022 - cast(int) weakCalls++);
+            static if (tbcPortalScene)
+                shatter(copy);
+        }
         if (shield == 0)
         {
             copy.say(keeperOfMedivh, -1_269_025); // "No! Damn this feeble, mortal coil!"
             copy.signal(keeperOfMedivh, slain);
         }
+    }
+
+    private void shatter(ref InstanceContext copy)
+    {
+        if (!crystals.length)
+            return;
+        copy.castSpell(sceneryCaster, shatterCrystals);
+        const crystal = crystals[$ - 1];
+        crystals.length--;
+        copy.castSpell(crystal, crystalBurst);
+        copy.despawn(crystal, 700);
+    }
+
+    private void clearCrystals(ref InstanceContext copy)
+    {
+        foreach (crystal; crystals)
+            copy.despawn(crystal);
+        crystals = null;
     }
 
     /// A rift's next creature (three whelps at once), on its way to Medivh.
@@ -330,6 +403,7 @@ struct BlackMorass
         foreach (r; open)
             copy.despawn(r.rift);
         open = null;
+        clearCrystals(copy);
         copy.removeAura(keeperOfMedivh, medivhChannel);
         copy.signal(keeperOfMedivh, credit);
         steps.after(Step.win, 10.seconds);
@@ -348,6 +422,7 @@ struct BlackMorass
         }
         foreach (c; corrupters)
             copy.despawn(c.creature);
+        clearCrystals(copy);
         open = null;
         corrupters = null;
         steps.after(Step.medivhBack, 30.seconds);
@@ -385,8 +460,23 @@ struct Medivh
     {
         if (e.id == slain)
             me.die();
+        else if (e.id == openGate)
+            me.emoteState(378);
         else if (e.id == questGiver)
+        {
             me.npcFlags(2); // UNIT_NPC_FLAG_QUESTGIVER: "The Master's Touch" ends with him
+            static if (tbcPortalScene)
+            {
+                me.emoteState(0);
+                me.faceAngle(3.002f);
+            }
+        }
+        else if (e.id == orcsRetreat)
+        {
+            EntityRef[24] orcs;
+            foreach (orc; orcs[0 .. me.creaturesNearby(enforcer, 90, orcs[])])
+                me.pausePathOf(orc, paused: false);
+        }
         else if (e.id == credit)
         {
             EntityRef[40] found;

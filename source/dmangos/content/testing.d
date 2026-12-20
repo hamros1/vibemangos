@@ -214,6 +214,11 @@ final class TestInstance : InstanceHost
         log ~= format("path %s %s", c.entry, path);
         return ActionResult.ok;
     }
+
+    EntityRef hostSummonOnPath(uint entry, uint path, uint despawnMs, bool run)
+    {
+        return hostSummon(entry, Location.init, despawnMs, EntityRef.init);
+    }
     ActionResult hostZoneYell(uint entry, int text)
     {
         log ~= format("yell %s %s", entry, text);

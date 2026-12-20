@@ -148,6 +148,7 @@ interface InstanceHost
     EntityRef hostSummonObject(uint entry, Location at, uint seconds);
     size_t hostCreaturesNear(Location at, uint entry, float range, EntityRef[] into);
     ActionResult hostWalkPath(EntityRef creature, uint pathId, bool run);
+    EntityRef hostSummonOnPath(uint entry, uint pathId, uint despawnMs, bool run);
     ActionResult hostZoneYell(uint entry, int text);
     void hostWeather(uint type, float grade);
     bool hostHasAura(EntityRef creature, uint spell);
@@ -559,6 +560,12 @@ struct InstanceContext
     ActionResult walkPath(EntityRef creature, uint pathId, bool run = false)
     {
         return host.hostWalkPath(creature, pathId, run);
+    }
+
+    /// Summon a creature at the first point of its entry's path and start walking it.
+    EntityRef summonOnPath(uint entry, uint pathId, uint despawnMs, bool run = false)
+    {
+        return host.hostSummonOnPath(entry, pathId, despawnMs, run);
     }
 
     /// `broadcast_text` row `text` (negative: `script_texts` row) yelled to the whole copy in the name of creature
