@@ -1,6 +1,9 @@
-/// Slave Pens encounters on build 8606 and the imported 2.4.3 world.
+/// Slave Pens encounters on both expansion builds and their imported worlds.
 module dmangos.world.tests.realrules_slavepens;
-version (ClientTbc):
+
+import dmangos.clientversion : byVersion;
+
+static if (byVersion!(0, 1, 1)):
 
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.data.worlddata : WorldData;
@@ -50,15 +53,38 @@ private void quagmirran(WorldData data, ClientData client, bool heroic)
     auto party = new Party(data, client, 547, Position(-281, -667, 9), heroic);
     party.keepAtFullHealth = true;
     auto boss = party.mobs(17942)[0];
+    static if (byVersion!(0, 0, 1))
+    {
+        const dungeon = heroic ? 184 : 140;
+        auto group = party.world.groups.of(party.players[0].character.state.guid);
+        group.formedForDungeon(client.lfgDungeons.lookup(dungeon).slot, null, null);
+        assert(!(group.dungeonFlags & 2));
+    }
     party.hit(boss, 1);
     party.waitUntil(() => party.log.damageEvents.get(38163, 0) >= 2, 35, "Acid Spray pulses toward the chosen player");
     party.waitUntil(() => party.log.damageEvents.get(heroic ? 39340 : 34780, 0) > 0, 45, "Poison Bolt Volley");
     party.hit(boss, boss.values.health);
     party.tick();
     assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 17942) == EncounterState.done);
+    static if (byVersion!(0, 0, 1))
+    {
+        assert(party.world.dungeons.encountersDone(party.map.instanceId) & 4);
+        party.waitUntil(() => (group.dungeonFlags & 2) != 0, 3, "Quagmirran's death completes the Dungeon Finder run");
+    }
 }
 
 void checkSlavePens(WorldData data, ClientData client)
 {
     checkBosses(data, client, &mennu, &rokmar, &quagmirran);
+}
+
+version (ClientWotlk) version (unittest) unittest
+{
+    import dmangos.world.tests.realspelltests : RealWorld, haveRealData;
+
+    if (haveRealData())
+    {
+        auto visit = RealWorld.make();
+        checkSlavePens(visit.context.worldData, visit.context.editClientData);
+    }
 }

@@ -345,7 +345,7 @@ static import dmangos.content.wareffort; // the war effort
 
 /// Older dungeons verified on Wrath's client and world data.
 version (ClientWotlk) private alias wrathLegacyInstances = AliasSeq!(dmangos.content.auchenai, dmangos.content.bloodfurnace,
-    dmangos.content.ramparts);
+    dmangos.content.ramparts, dmangos.content.slavepens);
 else private alias wrathLegacyInstances = AliasSeq!();
 
 /// Every module holding scripts.

@@ -1,4 +1,4 @@
-/// The Slave Pens, build 8606. The three bosses' spell lists drive casts and cooldowns,
+/// The Slave Pens. The three bosses' spell lists drive casts and cooldowns,
 /// and Mennu's and Rokmar's EventAI supplies their lines. The January 2007 Guidecraft
 /// account and WoWWiki revisions 1547436 and 1556429 describe the wards and aimed spray.
 ///
