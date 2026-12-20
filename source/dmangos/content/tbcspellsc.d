@@ -32,6 +32,19 @@ module dmangos.content.tbcspellsc;
 
 import dmangos.scripting;
 
+/// A Dark Iron Sapper dies after Sapper Explode goes off. Build 8606's spell has only the damage effect.
+@spell("spell_dark_iron_sapper_explode") @spellIds(3204)
+struct DarkIronSapperExplode
+{
+    enum uint sapper = 1222, suicide = 8329;
+
+    void on(ref SpellContext it, const ref SpellFinished e)
+    {
+        if (e.caster.isCreature && e.caster.entry == sapper)
+            it.castSpell(e.caster, suicide, e.caster);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Outland's quest items
 // ---------------------------------------------------------------------------
