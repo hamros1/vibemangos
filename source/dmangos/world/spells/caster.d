@@ -547,6 +547,8 @@ struct Caster
             }
             return;
         case UnitKind.creature:
+            if (!periodic)
+                ai.tellDirectSpellDamage(victim.combatGuid, spell.id, damage);
             return ai.spellDamageDealt(spell, victim, crit, damage);
         }
     }

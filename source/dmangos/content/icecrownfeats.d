@@ -10,6 +10,7 @@ static if (isWotlk)
 {
     import dmangos.content.icecrown : deathwhisperState, marrowgarState, saurfangState;
     import dmangos.content.icecrownbloodqueen : bloodQueenState;
+    import dmangos.content.icecrowncouncil : councilState, orbWhispererFailed;
     import dmangos.content.icecrowndreamwalker : dreamwalkerState;
     import dmangos.content.icecrownplagueworks : festergutState, putricideState, rotfaceState;
     import dmangos.content.icecrownsindragosa : sindragosaState;
@@ -19,6 +20,7 @@ static if (isWotlk)
     package(dmangos.content) enum CitadelFeat : ubyte
     {
         impaledLong, boarded, oozeBurst, inoculated, missedPortal, buffeted, spiritBurst, regurgitated, greatPlague,
+        heavyCouncilHit,
         // These are told of, not kept.
         championMarked, fullHouse,
     }
@@ -47,6 +49,8 @@ static if (isWotlk)
             }
             else if (e.id == vampireMade)
                 vampires ~= EntityRef(cast(uint) e.value);
+            else if (e.id == orbWhispererFailed)
+                marks.mark(CitadelFeat.heavyCouncilHit);
             else if (e.value == EncounterState.inProgress)
                 pulled(e.id);
             else if (e.value == EncounterState.done)
@@ -69,6 +73,7 @@ static if (isWotlk)
                 case rotfaceState.id: marks.clear(oozeBurst); break;
                 case festergutState.id: marks.clear(inoculated); break;
                 case putricideState.id: marks.clear(regurgitated); break;
+                case councilState.id: marks.clear(heavyCouncilHit); break;
                 case bloodQueenState.id: vampires = null; break;
                 case dreamwalkerState.id: marks.clear(missedPortal); break;
                 case sindragosaState.id: marks.clear(buffeted); break;
@@ -96,6 +101,7 @@ static if (isWotlk)
                 case 12_822, 12_996, 12_972, 12_989: copy.answer(!marks.marked(buffeted)); break;
                 case 12_823, 13_163, 13_243, 13_164: copy.answer(!marks.marked(spiritBurst)); break;
                 case 12_987, 12_988, 12_968, 12_981: copy.answer(!marks.marked(regurgitated)); break;
+                case 12_969, 13_032, 13_033, 13_034: copy.answer(!marks.marked(heavyCouncilHit)); break;
                 case 13_246, 13_247, 13_244, 13_245: copy.answer(marks.marked(greatPlague)); break;
                 case 12_780, 13_012: copy.answer(!vampires.canFind(e.player)); break;
                 case 13_011, 13_013: copy.answer(vampires.canFind(e.player)); break;

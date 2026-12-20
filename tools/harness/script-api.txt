@@ -1546,6 +1546,10 @@ dmangos.scripting.creatureevents.Damaged.before variable h
 dmangos.scripting.creatureevents.Damaged.crossed function xFNaNbNiNfhZb percent:h
 dmangos.scripting.creatureevents.Died struct
 dmangos.scripting.creatureevents.Died.killer variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.DirectSpellDamage struct
+dmangos.scripting.creatureevents.DirectSpellDamage.amount variable k
+dmangos.scripting.creatureevents.DirectSpellDamage.spell variable k
+dmangos.scripting.creatureevents.DirectSpellDamage.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.creatureevents.EnteredCombat struct
 dmangos.scripting.creatureevents.EnteredCombat.enemy variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.creatureevents.Evaded struct
@@ -1938,7 +1942,7 @@ dmangos.scripting.registry.ScriptRuntime.tunableFields function xFNdZAxS7dmangos
 dmangos.scripting.registry.ScriptRuntime.voice function xFkZPxS7dmangos9scripting6voices9VoiceRule entry:k
 dmangos.scripting.registry.ScriptType struct
 dmangos.scripting.registry.ScriptType.busy variable PFPxvZb
-dmangos.scripting.registry.ScriptType.handlers variable G30Pv
+dmangos.scripting.registry.ScriptType.handlers variable G31Pv
 dmangos.scripting.registry.ScriptType.inspect variable PFPxvZAAya
 dmangos.scripting.registry.ScriptType.kind variable E7dmangos9scripting8registry10ScriptKind
 dmangos.scripting.registry.ScriptType.load variable PFPvKS7dmangos5bytes10ByteReaderZb

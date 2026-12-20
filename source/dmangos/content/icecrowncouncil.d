@@ -10,6 +10,7 @@ static if (isWotlk)
     import dmangos.content.icecrown : raidMode, saurfangState;
 
     package enum Tag councilState = tag!"icecrown.council", councilIntro = tag!"icecrown.council_intro";
+    package enum Tag orbWhispererFailed = tag!"icecrown.council.orb_whisperer_failed";
     private enum Tag awaken = tag!"icecrown.council_awaken", engage = tag!"icecrown.council_engage",
         reset = tag!"icecrown.council_reset",
         invoke = tag!"icecrown.council_invoke", dismiss = tag!"icecrown.council_dismiss",
@@ -205,12 +206,24 @@ static if (isWotlk)
         VoiceRule(37_973, kill: [38_008, 38_009], death: [-3_900_009]),
     ];
 
+    private void checkOrbWhisperer(ref CreatureContext me, const ref DirectSpellDamage e)
+    {
+        const limit = (me.askDungeon(raidMode) & 1) ? 25_000 : 23_000;
+        if (e.target.isPlayer && e.amount > limit && me.askDungeon(councilState) == EncounterState.inProgress)
+            me.signalDungeon(orbWhispererFailed, 1);
+    }
+
     private mixin template PrinceFight(size_t position)
     {
         enum Step : ubyte { main, extra }
         Schedule!Step steps;
         EntityRef controller;
         bool empowered, ready, fighting;
+
+        void on(ref CreatureContext me, const ref DirectSpellDamage e)
+        {
+            checkOrbWhisperer(me, e);
+        }
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
@@ -519,6 +532,11 @@ static if (isWotlk)
         enum Step : ubyte { ignite, pursue, extinguish }
         Schedule!Step steps;
         EntityRef target;
+
+        void on(ref CreatureContext me, const ref DirectSpellDamage e)
+        {
+            checkOrbWhisperer(me, e);
+        }
 
         void on(ref CreatureContext me, const ref Spawned e)
         {

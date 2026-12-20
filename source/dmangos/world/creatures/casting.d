@@ -1564,8 +1564,19 @@ mixin template CreatureCasting()
         spellKilled(victim.combatGuid);
     }
 
-    package(dmangos.world) void remoteSpellDamageDealt(const(SpellInfo)* spell, UnitRef victim, bool crit, uint damage, bool killed)
+    package(dmangos.world) void tellDirectSpellDamage(ulong target, uint spell, uint damage)
     {
+        import dmangos.scripting.api : DirectSpellDamage;
+
+        if (damage && behaviour && scripts_.handles!DirectSpellDamage(behaviour))
+            raiseScript(DirectSpellDamage(EntityRef(target), spell, damage));
+    }
+
+    package(dmangos.world) void remoteSpellDamageDealt(const(SpellInfo)* spell, UnitRef victim, bool crit, uint damage,
+        bool killed, bool periodic = false)
+    {
+        if (!periodic)
+            tellDirectSpellDamage(victim.combatGuid, spell.id, damage);
         if (inCombat_ && damage)
             triggerCombatTimer();
         if (killed)

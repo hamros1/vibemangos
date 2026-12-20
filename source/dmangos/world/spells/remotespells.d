@@ -1988,7 +1988,7 @@ final class RemoteSpells
                 message.resisted, No.periodic, 0, message.critical ? Yes.crit : No.crit));
             if ((message.creatureCast || message.groundTick) && caster.alive && caster.ai !is null)
                 caster.ai.remoteSpellDamageDealt(spell, target, message.critical, message.damage,
-                    message.killed);
+                    message.killed, periodic: message.groundTick);
         }
     }
 

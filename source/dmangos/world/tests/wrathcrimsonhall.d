@@ -67,10 +67,15 @@ static if (isWotlk)
     {
         auto first = raid.the(princes[0]);
         const controller = raid.the(orb);
-        raid.engage(first);
-        assert(raid.runUntil(() => first.auras.find(invocation[0]) !is null && !raid.doorOpen(councilDoor), 3.seconds),
-            raid.seen());
-        assert(raid.ask(council) == EncounterState.inProgress);
+        pullCouncil(raid, first);
+        checkOrbWhisperer(raid, first, mode);
+        first.ai.hostEvade();
+        assert(raid.runUntil(() => raid.ask(council) == EncounterState.failed, 10.seconds), raid.seen());
+        raid.run(3.seconds);
+        pullCouncil(raid, first);
+        assert(raid.w.context.instanceScript(raid.instance).conditionFor(mode & 1 ? 12_969 : 13_033, raid.hero().guid),
+            "a new attempt clears the previous attempt's failing hit");
+
         const initial = controller.values.health;
         const princeHealth = first.values.health;
         raid.hurtTo(first, 65);
@@ -103,6 +108,57 @@ static if (isWotlk)
         assert(first.loot !is null && first.tappedBy(raid.hero().guid, 0), "Valanar lost the raid's loot on a transfer");
         foreach (entry; princes)
             assert(!raid.find(entry));
+    }
+
+    private void pullCouncil(Scene raid, Creature first)
+    {
+        raid.engage(first);
+        assert(raid.runUntil(() => first.auras.find(invocation[0]) !is null && !raid.doorOpen(councilDoor), 3.seconds),
+            raid.seen());
+        assert(raid.ask(council) == EncounterState.inProgress);
+    }
+
+    private void checkOrbWhisperer(Scene raid, Creature prince, ubyte mode)
+    {
+        import dmangos.world.creatures.creature : TempSpawnType;
+        import dmangos.world.spells.auraapplication : applyAura;
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.damage : spellDamage, spellAttrEx2CantCrit, SpellDamage;
+        import dmangos.world.spells.ids : AuraType, ImplicitTarget, SpellEffect;
+        import dmangos.world.spells.spellhandlers : testSpell;
+
+        const limit = mode & 1 ? 25_000u : 23_000u;
+        const criterion = mode & 1 ? 12_969u : 13_033u, holy = 1u;
+        auto copy = raid.w.context.instanceScript(raid.instance);
+        auto target = raid.heroUnit(0);
+        auto caster = Caster.of(prince, raid.map, raid.w.context);
+        auto spell = testSpell(90_001, SpellEffect.schoolDamage, ImplicitTarget.enemy, cast(int) limit);
+        spell.attributesEx2 |= spellAttrEx2CantCrit;
+        spell.casting.school = holy;
+        const how = SpellDamage(withBonus: false);
+        assert(spellDamage(caster, &spell, target, limit, holy, how) == limit);
+        assert(copy.conditionFor(criterion, raid.hero().guid), "a hit at the limit counts");
+
+        assert(spellDamage(caster, &spell, target, limit + 1, holy,
+            SpellDamage(withBonus: false, periodic: true)) == limit + 1);
+        assert(copy.conditionFor(criterion, raid.hero().guid), "periodic damage does not count");
+        auto shield = testSpell(90_002, SpellEffect.applyAura, ImplicitTarget.caster, 2);
+        shield.casting.durationIndex = 21;
+        shield.casting.applyAuraName[0] = AuraType.schoolAbsorb;
+        shield.miscValue[0] = 1 << holy;
+        auto protectedPlayer = Caster.of(raid.heroes[0].session.character);
+        applyAura(protectedPlayer, &shield, 0, target, 1);
+        assert(spellDamage(caster, &spell, target, limit + 2, holy, how) == limit);
+        assert(copy.conditionFor(criterion, raid.hero().guid), "the absorb brings that hit down to the limit");
+
+        if (mode & 1)
+        {
+            auto ball = raid.w.context.summonCreature(raid.map, 38_332, prince.position, TempSpawnType.manual, 0, 0);
+            assert(ball !is null && ball.ai.behaviourName == "npc_wrath_ball_of_flame");
+            caster = Caster.of(ball, raid.map, raid.w.context);
+        }
+        assert(spellDamage(caster, &spell, target, limit + 1, holy, how) == limit + 1);
+        assert(!copy.conditionFor(criterion, raid.hero().guid), "a qualifying hit above the cap prevents the achievement");
     }
 
     private int activePrince(Scene raid)

@@ -191,7 +191,7 @@ template KindInfo(ScriptKind kind)
             SummonedDied, SummonedArrived, UnitInSight, EmoteReceived,
             AuraRemoved,
             StealthAlert, CreatureCastFinished, CreatureHealed, OwnerKilledUnit, AiEvent, SpellSummoned,
-            Unsummoned, SpellClicked, SpellHitTarget, VehiclePassengerChanged);
+            Unsummoned, SpellClicked, SpellHitTarget, VehiclePassengerChanged, DirectSpellDamage);
         alias Attribute = .creature;
     }
     else static if (kind == ScriptKind.gameObject)

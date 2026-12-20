@@ -85,6 +85,14 @@ struct SpellHitTarget
     uint spell;
 }
 
+/// This creature's spell dealt direct damage after mitigation and absorbs, including a killing hit.
+struct DirectSpellDamage
+{
+    EntityRef target;
+    uint spell;
+    uint amount;
+}
+
 /// This creature finished a cast and resolved its spell effects.
 struct CreatureCastFinished
 {
