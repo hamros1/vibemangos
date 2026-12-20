@@ -1638,14 +1638,21 @@ package(dmangos.world):
                 removeAura(aura);
         }
 
-    /// A creature's damage over time on the player, `amount` a tick: armor takes off physical, but for a bleed's;
-    /// 2.x's resilience its share.
-    private uint creatureTickTaken(const Aura aura, uint amount)
+    /// A creature's damage over time on the player, after armor or the spell's partial resistance roll, and resilience.
+    private auto creatureTickTaken(const Aura aura, uint amount)
     {
-        uint damage = amount;
-        if (aura.spell.casting.school == 0 && !aura.spell.isBleed)
-            damage = cast(uint) armorReducedDamage(aura.casterLevel, me.state.fighter.armor, damage);
-        return resilienceReduced(damage, me.state.fighter, aura.spell.casting.dmgClass);
+        import std.random : uniform;
+        import dmangos.world.combat : Resisted, partiallyResisted;
+
+        const school = aura.spell.casting.school, fighter = me.state.fighter;
+        auto taken = Resisted(amount, 0);
+        if (school == 0 && !aura.spell.isBleed)
+            taken.damage = cast(uint) armorReducedDamage(aura.casterLevel, fighter.armor, amount);
+        else if (school > 1 && scripts.rule(aura.spell.id).resistsPeriodicDamage)
+            taken = partiallyResisted(amount, me.unit.resistance(school), aura.casterLevel, fighter,
+                binary: false, uniform!"[]"(1u, 10_000u, me.map.random));
+        taken.damage = resilienceReduced(taken.damage, fighter, aura.spell.casting.dmgClass);
+        return taken;
     }
 
     /// The auras' time passes: their ticks, then those that ended; drink's mana.
@@ -1965,7 +1972,8 @@ package(dmangos.world):
             const scripted = aura.caster == me.state.guid ? 0 : scriptHooks.scriptedTickAmount(aura, i, amount);
             if (scripted <= 0)
                 return;
-            uint damage = creatureTickTaken(aura, scripted);
+            auto taken = creatureTickTaken(aura, scripted);
+            uint damage = taken.damage;
             auto attacker = me.map.unit(aura.caster);
             if (aura.type(i) == AuraType.periodicLeech && !attacker && isPlayerGuid(aura.caster))
                 return remoteLeechTick(context, me.unit, aura, i, damage);
@@ -1986,7 +1994,7 @@ package(dmangos.world):
             import dmangos.world.combat.unit : Blow, dealDamage;
             if (aura.type(i) != AuraType.periodicLeech)
             {
-                periodicLog(me.state.guid, aura, i, damage, 0, absorbed);
+                periodicLog(me.state.guid, aura, i, damage, 0, absorbed, resisted: taken.resisted);
                 if (!attacker && isPlayerGuid(aura.caster))
                     return remoteSpells.dealRemotePeriodicDamage(me.unit, aura, damage, i);
                 return dealDamage(attacker, me.unit, damage, Blow.periodic());
@@ -2069,13 +2077,14 @@ package(dmangos.world):
 
     /// A periodic aura's log (`dmangos.world.spells.auraapplication.periodicLog`).
     void periodicLog(ulong target, const Aura aura, size_t i, uint amount, uint powerOrSchool, uint absorbed = 0,
-        float gainMultiplier = 0)
+        float gainMultiplier = 0, uint resisted = 0)
     {
         import dmangos.world.spells.caster : Caster;
         static import dmangos.world.spells.auraapplication;
 
         auto caster = Caster.of(character);
-        dmangos.world.spells.auraapplication.periodicLog(caster, target, aura, i, amount, powerOrSchool, absorbed, gainMultiplier);
+        dmangos.world.spells.auraapplication.periodicLog(caster, target, aura, i, amount, powerOrSchool, absorbed,
+            gainMultiplier, resisted);
     }
 
     /// A log about `target` (this player or another unit) for everyone who sees it, and for this player.

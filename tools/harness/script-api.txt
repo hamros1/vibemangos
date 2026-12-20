@@ -1373,6 +1373,7 @@ dmangos.scripting.api.SpellRule.pausesWithFight variable b
 dmangos.scripting.api.SpellRule.paysVehicleEnergy variable b
 dmangos.scripting.api.SpellRule.pulsesOnCreature variable b
 dmangos.scripting.api.SpellRule.requiresUsableObject variable b
+dmangos.scripting.api.SpellRule.resistsPeriodicDamage variable b
 dmangos.scripting.api.SpellRule.savedEachTick variable b
 dmangos.scripting.api.SpellRule.spell variable k
 dmangos.scripting.api.SpellRule.summonAtNamedObject variable b

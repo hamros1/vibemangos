@@ -431,11 +431,11 @@ private void transformLook(ref Caster caster, Aura aura, Map map)
 
 /// A periodic aura's log (`SMSG_PERIODICAURALOG`) for those who see `target`.
 void periodicLog(ref Caster caster, ulong target, const Aura aura, size_t i, uint amount, uint powerOrSchool,
-    uint absorbed = 0, float gainMultiplier = 0)
+    uint absorbed = 0, float gainMultiplier = 0, uint resisted = 0)
 {
     import dmangos.protocol.opcodes : Opcode;
 
-    caster.tellAround(target, periodicAuraLog(target, aura, i, amount, powerOrSchool, absorbed, gainMultiplier));
+    caster.tellAround(target, periodicAuraLog(target, aura, i, amount, powerOrSchool, absorbed, gainMultiplier, resisted));
 }
 
 /// The target's node resolves a player's damage tick when the caster is no longer on this map.

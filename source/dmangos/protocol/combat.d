@@ -295,11 +295,11 @@ unittest
 
 /**
  * `SMSG_PERIODICAURALOG` of `aura`'s effect `i` ticking on `target`: a damage tick's `amount`, school and
- * `absorbed`; a heal's `amount`; a mana leech's power, `amount` and `gainMultiplier`; else the power
+ * `absorbed` and `resisted`; a heal's `amount`; a mana leech's power, `amount` and `gainMultiplier`; else the power
  * (`powerOrSchool`) and the `amount` gained or taken. `aura`: a `dmangos.world.spells.auras.Aura`.
  */
 Packet periodicAuraLog(Aura)(ulong target, const Aura aura, size_t i, uint amount, uint powerOrSchool,
-    uint absorbed = 0, float gainMultiplier = 0)
+    uint absorbed = 0, float gainMultiplier = 0, uint resisted = 0)
 {
     alias AuraType = typeof(aura.type(i));
     ByteWriter w;
@@ -316,7 +316,7 @@ Packet periodicAuraLog(Aura)(ulong target, const Aura aura, size_t i, uint amoun
             w.put(0u); // overkill, none told
         w.put(schoolOnWire(aura.spell.casting.school));
         w.put(absorbed);
-        w.put(0);
+        w.put(resisted);
         static if (isWotlk)
             w.put(ubyte(0)); // not critical
         break;

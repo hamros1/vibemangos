@@ -1594,6 +1594,9 @@ struct SpellRule
 
     /// A dummy trigger chooses a spell ID from the values of its three effects.
     bool triggerFromRandomEffect;
+
+    /// A creature's damage-over-time effect rolls partial school resistance on a player.
+    bool resistsPeriodicDamage;
 }
 
 /**

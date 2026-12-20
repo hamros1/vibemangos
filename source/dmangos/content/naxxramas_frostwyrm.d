@@ -24,7 +24,7 @@ struct Sapphiron
 {
     // own timers: the flight, ice blocks, and breath are checkpointed after each phase transition.
     enum uint emoteBreath = 7213, emoteEnraged = 2384;
-    enum uint wrathFrostAura = 28_531, wrathFrostAura25 = 55_799, wrathTailSweep = 55_697, wrathLifeDrain25 = 55_665;
+    enum uint frostAuraTick = 28_531, wrathFrostAura25 = 55_799, wrathTailSweep = 55_697, wrathLifeDrain25 = 55_665;
     enum : uint
     {
         doubleAttack = 19_818,
@@ -74,7 +74,7 @@ struct Sapphiron
 
     void engaged(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.castSelf(isWotlk ? naxxRaidSpell(me, wrathFrostAura, wrathFrostAura25) : frostAura, triggered: true);
+        me.castSelf(isWotlk ? naxxRaidSpell(me, frostAuraTick, wrathFrostAura25) : frostAura, triggered: true);
         steps.after(Step.berserk, 15 * 60.seconds);
         steps.after(Step.air, 46.seconds);
         groundSteps(me);
@@ -277,6 +277,7 @@ immutable SpellRule[] spellRules = [
     SpellRule(Sapphiron.iceboltImmunity, keptThroughCrash: true, pausesWithFight: true),
     // The 40-player Classic encounter curses ten random players (Warcraft Wiki, Sapphiron (Classic)).
     SpellRule(Sapphiron.lifeDrain, keptThroughCrash: true, areaRandomPlayerLimit: byVersion!(10, 0, 0)),
+    SpellRule(Sapphiron.frostAuraTick, resistsPeriodicDamage: byVersion!(true, false, false)),
     SpellRule(Kelthuzad.frostBlast, keptThroughCrash: true, pausesWithFight: true, savedEachTick: true),
     SpellRule(Kelthuzad.manaDetonation, keptThroughCrash: true, pausesWithFight: true),
     SpellRule(DetonateManaKelthuzad.detonation, harmsFriendsAround: true),
