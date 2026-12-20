@@ -168,6 +168,7 @@ private enum uint frost = 1 << 4, nature = 1 << 3;
 struct Hydross
 {
     private enum uint summonWaterElemental = 36_459;
+    private enum elementalPeriod = byVersion!(0, 20, 0);
     enum Phase : ubyte { pure_, corrupted }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
@@ -202,7 +203,7 @@ struct Hydross
           phases: inPhases(Phase.corrupted) },
     ];
     Abilities!abilities casts;
-    // Out of combat: his helpers' beams and the elementals. In combat: the Cleansing Field boundary.
+    // own timers: beams and elementals out of combat, and the Cleansing Field boundary in combat.
     enum Step : ubyte { beams, field, elemental }
     Schedule!Step steps;
 
@@ -222,8 +223,8 @@ struct Hydross
     private void idleTimers()
     {
         steps.after(Step.beams, 5.seconds);
-        static if (byVersion!(false, true, false))
-            steps.every(Step.elemental, 20.seconds);
+        static if (elementalPeriod)
+            steps.every(Step.elemental, elementalPeriod.seconds);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
