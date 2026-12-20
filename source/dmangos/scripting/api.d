@@ -1488,11 +1488,7 @@ unittest
 // Spell rules: what the server must know of a spell that its data does not say
 // ---------------------------------------------------------------------------
 
-/**
- * A rule the server keeps for one spell, declared by the script module that owns the spell: a module-level
- * `immutable SpellRule[] spellRules`, found at compile time with the module's scripts and asked for with
- * `ScriptRuntime.rule`. The server's own code names no boss's spell: it asks what the spell's rule says.
- */
+/// A spell rule declared in a script module's `immutable SpellRule[] spellRules` and read with `ScriptRuntime.rule`.
 struct SpellRule
 {
     uint spell;
@@ -1600,6 +1596,9 @@ struct SpellRule
 
     /// A ground aura applies on contact and carries its damage ticks on each target.
     bool groundTicksOnTarget;
+
+    /// A creature's single-effect friendly area addon reaches this creature entry in its native radius.
+    uint addonFriendAreaRecipient;
 }
 
 /**

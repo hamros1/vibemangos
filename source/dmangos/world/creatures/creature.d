@@ -1505,7 +1505,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         import std.algorithm.mutation : remove;
         import std.algorithm.searching : canFind;
         import std.random : uniform01;
-        import dmangos.world.spells.auraapplication : channelAuraActive;
+        import dmangos.world.spells.auraapplication : channelAuraActive, updateFriendAreaAddons;
         import dmangos.world.spells.damage : crystalPrison, namedChannelTriggerEffect, namedCreatureChannelEffect;
         import dmangos.world.spells.huntermarks : endedHunterMarks, tracksHunterLifetime;
         import dmangos.world.spells.ids : noEffect;
@@ -1563,6 +1563,12 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         }
         if (expired.length)
             map.flushCreature(this);
+        if (alive && ai !is null && auras.list.length)
+        {
+            auto holder = ai.spellCaster();
+            if (holder.lore !is null)
+                updateFriendAreaAddons(holder);
+        }
     }
 
     /**

@@ -1353,6 +1353,7 @@ dmangos.scripting.api.SpellRidingHost.hostTotemOf function FS7dmangos9scripting3
 dmangos.scripting.api.SpellRidingHost.hostVehicleOf function FS7dmangos9scripting3api9EntityRefZQBi rider:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.SpellRule struct
 dmangos.scripting.api.SpellRule.absorbsDamageWithMana variable b
+dmangos.scripting.api.SpellRule.addonFriendAreaRecipient variable k
 dmangos.scripting.api.SpellRule.adjustsWeaponDamage variable b
 dmangos.scripting.api.SpellRule.areaOneAtRandom variable b
 dmangos.scripting.api.SpellRule.areaRandomPlayerLimit variable k

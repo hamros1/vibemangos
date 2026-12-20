@@ -17,8 +17,8 @@
 ///   event tells a script its creature struck).
 /// - The consoles of the bosses are left to the world DB: after 2.3 they open nothing (and nobody can use them).
 ///
-/// The Cleansing Field is its helper's area aura on friends (37935, by its addon), which the core does not yet put on
-/// others: Hydross is in it within its 20 yards of the helper.
+/// Cleansing Field (37935) is the helper's addon aura. Hydross changes form when he gains or loses it in combat,
+/// after his current cast finishes.
 ///
 /// In 2.4.3, the pre-pull water elementals walk the imported route past Hydross, where its waypoint script purifies them.
 module dmangos.content.serpentshrine;
@@ -30,7 +30,7 @@ import dmangos.scripting;
 enum : uint
 {
     hydross = 21_216, lurker = 21_217, leotheras = 21_215, karathress = 21_214, morogrim = 21_213, vashj = 21_212,
-    pureSpawn = 22_035, taintedSpawn = 22_036, beamHelper = 21_933, fieldHelper = 21_934, murloc = 21_920,
+    pureSpawn = 22_035, taintedSpawn = 22_036, beamHelper = 21_933, murloc = 21_920,
     strangePool = 184_956, spellbinder = 21_806, innerDemon = 21_857, tinyTrigger = 21_987, worldTrigger = 15_384,
     enchantedElemental = 21_958, taintedElemental = 22_009, coilfangElite = 22_055, coilfangStrider = 22_056,
     toxicSporebat = 22_140, bridgePart = 184_203, generatorFirst = 185_051,
@@ -162,7 +162,26 @@ struct Serpentshrine
     }
 }
 
-private enum uint frost = 1 << 4, nature = 1 << 3;
+private enum uint frost = 1 << 4, nature = 1 << 3, cleansingField = 37_935;
+private enum Tag fieldChanged = tag!"serpentshrine.hydross_field_changed";
+
+immutable SpellRule[] spellRules = [{ spell: cleansingField, addonFriendAreaRecipient: hydross }];
+
+@spell("spell_cleansing_field")
+struct CleansingField
+{
+    void on(ref SpellContext spell, const ref AuraApplied e)
+    {
+        if (e.target.entry == hydross)
+            spell.signal(e.target, fieldChanged);
+    }
+
+    void on(ref SpellContext spell, const ref AuraEnded e)
+    {
+        if (e.target.entry == hydross)
+            spell.signal(e.target, fieldChanged);
+    }
+}
 
 @creature("boss_hydross_the_unstable")
 struct Hydross
@@ -203,7 +222,7 @@ struct Hydross
           phases: inPhases(Phase.corrupted) },
     ];
     Abilities!abilities casts;
-    // own timers: beams and elementals out of combat, and the Cleansing Field boundary in combat.
+    // own timers: beams and elementals out of combat, and a pending Cleansing Field transition after a cast.
     enum Step : ubyte { beams, field, elemental }
     Schedule!Step steps;
 
@@ -231,7 +250,13 @@ struct Hydross
     {
         me.sayText(20_231); // "I cannot allow you to interfere!"
         steps.cancel(Step.elemental);
-        steps.after(Step.field, 1.seconds);
+        steps.after(Step.field, 1.msecs);
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == fieldChanged && me.inCombat)
+            steps.after(Step.field, 1.msecs);
     }
 
     void on(ref CreatureContext me, const ref SpellSummoned e)
@@ -264,17 +289,27 @@ struct Hydross
                 me.castSelf(summonWaterElemental);
             break;
         case Step.field:
-            if (!me.inCombat)
-                return;
-            // Cleansing Field: its helper's area aura on friends, 20 yards (its radius) about it
-            const inField = me.creatureNearby(fieldHelper, 20) != EntityRef.init;
-            if (phase.now == Phase.pure_ && !inField)
-                corrupt(me);
-            else if (phase.now == Phase.corrupted && inField)
-                cleanse(me);
-            steps.after(Step.field, 500.msecs);
+            changeForm(me);
             break;
         }
+    }
+
+    private void changeForm(ref CreatureContext me)
+    {
+        if (!me.inCombat)
+            return;
+        const inField = me.hasAura(me.self, cleansingField);
+        if ((phase.now == Phase.pure_) == inField)
+            return;
+        if (!me.casting)
+        {
+            if (inField)
+                cleanse(me);
+            else
+                corrupt(me);
+        }
+        if ((phase.now == Phase.pure_) != inField)
+            steps.after(Step.field, 100.msecs);
     }
 
     /// His helpers channel their Blue Beams at him, or stop.

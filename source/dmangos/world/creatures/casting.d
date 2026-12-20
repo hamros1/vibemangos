@@ -414,7 +414,7 @@ mixin template CreatureCasting()
     package void castAddonAuras(const(uint)[] ids)
     {
         auto map = me.map;
-        import dmangos.world.spells.auraapplication : applyAura;
+        import dmangos.world.spells.auraapplication : applyAura, installFriendAreaAddon;
 
         if (lore is null || map is null)
             return;
@@ -422,12 +422,16 @@ mixin template CreatureCasting()
         foreach (id; ids)
             if (me.auras.find(id) is null)
                 if (const spell = lore.spellInfo(id))
+                {
+                    if (installFriendAreaAddon(caster, spell))
+                        continue;
                     foreach (i; 0 .. 3)
                         if (spell.effect[i] == SpellEffect.applyAura)
                         {
                             applyAura(caster, spell, i, map.unitOf(me), 0);
                             break;
                         }
+                }
     }
 
     bool castSpell(const(SpellInfo)* spell, ulong target, uint flags, CustomValues custom = CustomValues.init)

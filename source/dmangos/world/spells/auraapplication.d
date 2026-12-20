@@ -325,6 +325,76 @@ private void creatureAuraLanded(ref Caster caster, Creature target, Aura applied
     rideByAura(caster.creature, target, applied.spell, applied.effects, values, applied);
 }
 
+/// A friendly area addon with a named recipient keeps its native aura on its bearer and that creature in reach.
+package(dmangos.world) bool installFriendAreaAddon(ref Caster source, const(SpellInfo)* spell)
+{
+    import dmangos.world.spells.auras : makeAura;
+    import dmangos.world.spells.casting : duration;
+
+    if (spell.effect[0] != SpellEffect.applyAreaAuraFriend || !source.lore.scripts.rule(spell.id).addonFriendAreaRecipient)
+        return false;
+    int[3] values = [source.effectAmount(spell, 0), 0, 0];
+    auto aura = makeAura(spell, source.guid, source.level, duration(*spell, source.lore.clientData, source.level),
+        Yes.positive, values);
+    aura.effects = 1;
+    giveFriendAreaAura(source, source.creature, aura);
+    return true;
+}
+
+/// Gives the source aura in range, or removes a recipient's copy once its source is gone or out of reach.
+package(dmangos.world) void updateFriendAreaAddons(ref Caster holder)
+{
+    import dmangos.world.combat.relations : isFriend;
+    import dmangos.world.spells.auras : makeAura;
+    import dmangos.world.spells.casting : radius;
+
+    auto creature = holder.creature;
+    auto map = holder.map;
+    const client = holder.lore.clientData;
+    Aura[] ended;
+    foreach (aura; creature.auras.list)
+    {
+        const spell = aura.spell;
+        if (spell.effect[0] != SpellEffect.applyAreaAuraFriend || !(aura.effects & 1))
+            continue;
+        const recipient = holder.lore.scripts.rule(spell.id).addonFriendAreaRecipient;
+        if (!recipient)
+            continue;
+        const reach = radius(*spell, 0, client);
+        if (aura.caster == holder.guid)
+        {
+            foreach (target; map.creaturesNear(holder.position, reach))
+                if (target.spawn.entry == recipient && target.guid != holder.guid && target.alive
+                    && target.position.distanceSq(holder.position) <= reach * reach
+                    && target.auras.find(spell.id, holder.guid) is null && isFriend(holder.relating(), target.ai.relatingOf(), client))
+                {
+                    auto copy = makeAura(spell, holder.guid, holder.level, aura.duration, Yes.positive, aura.amount);
+                    copy.effects = aura.effects;
+                    giveFriendAreaAura(holder, target, copy);
+                }
+        }
+        else
+        {
+            auto source = map.creatureAt(aura.caster);
+            if (source is null || !source.alive || source.auras.find(spell.id, aura.caster) is null
+                || creature.position.distanceSq(source.position) > reach * reach
+                || !isFriend(source.ai.relatingOf(), holder.relating(), client))
+                ended ~= aura;
+        }
+    }
+    foreach (aura; ended)
+        creature.loseAura(aura);
+    if (ended.length)
+        map.flushCreature(creature);
+}
+
+private void giveFriendAreaAura(ref Caster source, Creature target, Aura aura)
+{
+    bool isNew;
+    if (auto applied = target.receiveAura(aura, isNew))
+        creatureAuraLanded(source, target, applied, aura.amount, isNew);
+}
+
 /// Adds or refreshes a player's aura, reporting its duration or boarding its caster as the client build requires.
 private bool receivePlayerAura(ref Caster caster, UnitRef target, Aura aura, ubyte effects)
 {

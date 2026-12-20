@@ -58,6 +58,8 @@ private void hydross(WorldData data, ClientData client)
     auto boss = party.mobs(21216)[0];
     assert(boss.ai.behaviourName == "boss_hydross_the_unstable");
     party.waitUntil(() => party.sawCast(38015), 7, "his helpers' Blue Beams out of a fight");
+    party.waitUntil(() => party.map.unitOf(boss).hasAuraOf(37_935), 2,
+        "Hydross receives Cleansing Field from the helper before the pull");
     allHit(party, boss, 1);
     party.waitUntil(() => party.heard(20231), 3, "his aggro line");
     party.waitUntil(() => party.sawCast(38235), 9, "Water Tomb");
@@ -83,6 +85,69 @@ private void hydross(WorldData data, ClientData client)
     party.tick();
     const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 21216);
     assert(state == EncounterState.done, format("the fight is won, not %s", state));
+}
+
+/// A cast already under way delays either form change. Returning to the original side cancels a pending change.
+private void hydrossFieldTiming(WorldData data, ClientData client)
+{
+    import dmangos.scripting.api : ActionResult, Location;
+
+    enum uint field = 37_935, corruption = 37_961, longCast = 31_263, frost = 4, nature = 3;
+    auto party = new Party(data, client, serpentshrine, Position(-232, -366, -0.7));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto boss = party.mobs(21_216)[0];
+    auto helper = party.mobs(21_934)[0];
+    const center = helper.position;
+    const inside = Location(center.x + 19, center.y, center.z, boss.position.orientation);
+    const outside = Location(center.x + 21, center.y, center.z, boss.position.orientation);
+    const tank = party.players[0].character.state.guid;
+    bool inField() { return boss.auras.find(field, helper.guid) !is null; }
+    bool corrupted() { return boss.auras.find(corruption) !is null; }
+    void startCast()
+    {
+        assert(boss.ai.hostCast(longCast, EntityRef(tank), triggered: false) == ActionResult.ok);
+        assert(boss.ai.hostCasting());
+    }
+
+    party.waitUntil(() => inField() && boss.fighter.damageSchool[0] == frost, 2,
+        "Hydross begins in frost form with the helper's aura");
+    boss.ai.hostCombatMovement(on: false);
+    boss.ai.hostTeleport(inside);
+    party.waitUntil(() => inField(), 2, "the native aura reaches nineteen yards");
+    assert(helper.auras.find(field, helper.guid) !is null);
+    foreach (p; party.players)
+        assert(p.character.state.auras.find(field) is null, "the field does not affect the party");
+    allHit(party, boss, 50);
+    assert(boss.fighter.immune.toDamage(frost) && !boss.fighter.immune.toDamage(nature));
+
+    startCast();
+    boss.ai.hostTeleport(outside);
+    party.waitUntil(() => !inField(), 1, "the native aura ends at twenty-one yards");
+    assert(boss.ai.hostCasting() && !corrupted() && boss.ai.threatOf(tank) > 0);
+    boss.ai.hostTeleport(inside);
+    party.waitUntil(() => inField(), 1, "the native aura returns during the same cast");
+    party.waitUntil(() => !boss.ai.hostCasting(), 6, "the first controlled cast finishes");
+    party.tick();
+    assert(!corrupted() && party.mobs(22_036).length == 0 && boss.ai.threatOf(tank) > 0);
+
+    startCast();
+    boss.ai.hostTeleport(outside);
+    party.waitUntil(() => !inField(), 1, "the field leaves while Hydross is casting");
+    assert(boss.ai.hostCasting() && !corrupted() && party.mobs(22_036).length == 0);
+    party.waitUntil(() => corrupted(), 6, "Corruption follows the completed cast");
+    assert(boss.ai.threatOf(tank) == 0 && party.mobs(22_036).length == 4);
+    assert(boss.fighter.damageSchool[0] == nature && boss.fighter.immune.toDamage(nature)
+        && !boss.fighter.immune.toDamage(frost));
+
+    allHit(party, boss, 50);
+    startCast();
+    boss.ai.hostTeleport(inside);
+    party.waitUntil(() => inField(), 1, "the field returns while Hydross is casting");
+    assert(boss.ai.hostCasting() && corrupted() && boss.ai.threatOf(tank) > 0 && party.mobs(22_035).length == 0);
+    party.waitUntil(() => !corrupted(), 6, "purification follows the completed cast");
+    assert(boss.ai.threatOf(tank) == 0 && party.mobs(22_035).length == 4);
+    assert(boss.fighter.damageSchool[0] == frost && boss.fighter.immune.toDamage(frost)
+        && !boss.fighter.immune.toDamage(nature));
 }
 
 /// Morogrim Tidewalker: Tidal Wave; his Watery Graves (not his victim: two players sent, the emote); the Earthquake
@@ -317,7 +382,8 @@ void checkSerpentshrine(WorldData data, ClientData client)
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&hydrossElementals, &hydross, &lurkerBelow, &leotheras, &morogrim, &karathress, &ladyVashj])
+    foreach (check; [&hydrossElementals, &hydross, &hydrossFieldTiming, &lurkerBelow, &leotheras, &morogrim,
+        &karathress, &ladyVashj])
         try
             check(data, client);
         catch (AssertError e)
