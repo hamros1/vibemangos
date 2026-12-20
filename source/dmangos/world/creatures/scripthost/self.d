@@ -124,8 +124,7 @@ mixin template ScriptSelf()
 
     void hostUnitFlags(uint flags, bool set)
     {
-        if (world_ !is null)
-            scriptUnitFlags(me.guid, flags, set);
+        scriptUnitFlags(me.guid, flags, set);
     }
 
     void hostSheath(Sheath state)

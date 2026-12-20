@@ -1930,12 +1930,13 @@ mixin template CreatureCasting()
     /// ditto: on itself or another creature here.
     void scriptUnitFlags(ulong target, uint flags, bool set)
     {
-        auto who = target == me.guid ? me : world_.creatureAt(target);
+        auto who = target == me.guid ? me : world_ is null ? null : world_.creatureAt(target);
         if (who is null)
             return;
         const now = who.values.unitFlags;
         who.values.set!UNIT_FIELD_FLAGS(set ? now | flags : now & ~flags);
-        world_.flushCreature(who);
+        if (world_ !is null)
+            world_.flushCreature(who);
     }
 
     /// ditto. Let swing again in a fight, it swings at its victim at once (CMaNGOS's `SetMeleeEnabled`): attacking the

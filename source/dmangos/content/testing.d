@@ -63,6 +63,8 @@ final class TestInstance : InstanceHost
     uint hostInstanceId() { return 1; }
     void hostChannelRitual(EntityRef player, EntityRef object) {}
     long hostUnixTime() { return 0; }
+    uint hostOutdoorPvpState(uint) { return 0; }
+    bool hostCreatureFighting(EntityRef) { return false; }
     ActionResult hostDoor(EntityRef door, bool open)
     {
         log ~= format("door %s %s", door.entry, open ? "open" : "closed");

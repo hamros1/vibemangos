@@ -3,6 +3,7 @@ module dmangos.content.vaultofarchavon;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
+import dmangos.scripting.state : appended;
 
 static if (isWotlk)
 {
@@ -18,6 +19,8 @@ static if (isWotlk)
     private enum Tag rosterLoss = tag!"archavon.tempest_fallen", chargeMinion = tag!"archavon.tempest_charged";
     private enum Tag orbit = tag!"archavon.orb_target", mode = tag!"archavon.mode";
     private enum uint[4] bosses = [archavon, emalon, koralon, toravon];
+    private enum uint closureWarning = 65_124, wintergraspBattling = 3710, wintergraspNextBattle = 4354;
+    private enum long warningSeconds = 15 * 60, closureSeconds = 10 * 60;
 
     immutable SpellRule[] spellRules = [
         SpellRule(stomp, effectChances: [0, 100, 100]), SpellRule(stomp25, effectChances: [0, 100, 100]),
@@ -37,6 +40,17 @@ static if (isWotlk)
     @instance("wrath_vault_of_archavon")
     struct Vault
     {
+        private enum Step : ubyte { wintergrasp }
+        private struct Defender
+        {
+            EntityRef creature;
+            uint banishFlags;
+        }
+
+        @transient private Schedule!Step watch;
+        @transient private bool warned;
+        @appended private Defender[] defenders; // The flags this copy must clear when its owner changes during battle.
+
         void on(ref InstanceContext copy, const ref Asked e)
         {
             if (e.id == mode)
@@ -45,6 +59,9 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref CreatureDied e)
         {
+            import std.algorithm.mutation : remove;
+
+            defenders = defenders.remove!(defender => defender.creature == e.creature);
             foreach (bit, boss; bosses)
                 if (e.creature.entry == boss)
                 {
@@ -52,6 +69,87 @@ static if (isWotlk)
                     copy.bindPlayers();
                     break;
                 }
+        }
+
+        void on(ref InstanceContext copy, const ref CreatureLoaded e)
+        {
+            import std.algorithm.searching : canFind, countUntil;
+
+            enum uint[] warders = [32_353, 34_015, 35_143, 38_482, tempest];
+            if (!bosses[].canFind(e.creature.entry) && !warders.canFind(e.creature.entry))
+                return;
+            auto index = defenders.countUntil!(defender => defender.creature == e.creature);
+            if (index < 0)
+            {
+                index = cast(ptrdiff_t) defenders.length;
+                defenders ~= Defender(e.creature);
+            }
+            updateDefender(copy, defenders[index], timeBeforeBattle(copy) <= closureSeconds);
+        }
+
+        void on(ref InstanceContext copy, const ref PlayerEntered e)
+        {
+            const remaining = timeBeforeBattle(copy);
+            const warning = remaining > 0 && remaining <= warningSeconds;
+            if (!watch.pending(Step.wintergrasp))
+            {
+                watch.every(Step.wintergrasp, 1.seconds);
+                warned = warning;
+            }
+            if (warning && !copy.hasAura(e.player, closureWarning))
+                copy.castSpell(e.player, closureWarning, e.player, triggered: true);
+            else if (!warning && copy.hasAura(e.player, closureWarning))
+                copy.removeAura(e.player, closureWarning);
+        }
+
+        void on(ref InstanceContext copy, Step step)
+        {
+            import std.algorithm.mutation : remove;
+
+            const remaining = timeBeforeBattle(copy);
+            defenders = defenders.remove!(defender => !copy.alive(defender.creature));
+            foreach (ref defender; defenders)
+                updateDefender(copy, defender, remaining <= closureSeconds);
+            const warning = remaining > 0 && remaining <= warningSeconds;
+            if (warning == warned)
+                return;
+            warned = warning;
+            EntityRef[25] raiders;
+            foreach (player; raiders[0 .. copy.players(raiders[])])
+                if (warning)
+                {
+                    if (!copy.hasAura(player, closureWarning))
+                        copy.castSpell(player, closureWarning, player, triggered: true);
+                }
+                else
+                    copy.removeAura(player, closureWarning);
+        }
+
+        private long timeBeforeBattle(ref InstanceContext copy)
+        {
+            if (copy.outdoorPvpState(wintergraspBattling))
+                return 0;
+            const begins = copy.outdoorPvpState(wintergraspNextBattle);
+            return begins ? long(begins) - copy.unixTime : long.max;
+        }
+
+        /// Patch 3.1's banish takes effect only after the watcher or warder is out of combat.
+        private void updateDefender(ref InstanceContext copy, ref Defender defender, bool closed)
+        {
+            if (!copy.alive(defender.creature))
+                return;
+            if (closed && !copy.fighting(defender.creature))
+            {
+                enum uint banish = UnitFlag.notAttackable | UnitFlag.uninteractible | UnitFlag.stunned;
+                const missing = banish & ~copy.unitFlagsOf(defender.creature);
+                if (missing && copy.unitFlags(defender.creature, missing) == ActionResult.ok)
+                    defender.banishFlags |= missing;
+            }
+            else if (!closed && defender.banishFlags)
+            {
+                copy.unitFlags(defender.creature, defender.banishFlags, set: false);
+                defender.banishFlags = 0;
+            }
         }
     }
 

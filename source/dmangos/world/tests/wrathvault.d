@@ -24,6 +24,79 @@ static if (isWotlk)
         clearVault(1);
     }
 
+    unittest
+    {
+        import dmangos.grid : cellKeyAt;
+        import dmangos.protocol.opcodes : Opcode;
+        import dmangos.protocol.packet : ClientGuid;
+        import dmangos.scripting : UnitFlag;
+        import dmangos.world.events.wintergrasp : savedWintergrasp, wintergraspSaveId;
+
+        if (!haveRealData())
+            return;
+
+        enum uint warning = 65_124, warderEntry = 34_015;
+        enum uint banish = UnitFlag.notAttackable | UnitFlag.uninteractible | UnitFlag.stunned;
+        auto raid = new Scene(vault, spawnOf(vault, archavon), [classWarrior, classPaladin], 80, cluster: true);
+        auto rock = raid.the(archavon);
+        const stormRoom = spawnOf(vault, emalon);
+        raid.map.loadCell(cellKeyAt(stormRoom.x, stormRoom.y));
+        auto storm = raid.the(emalon);
+        const warderRoom = spawnOf(vault, warderEntry);
+        raid.map.loadCell(cellKeyAt(warderRoom.x, warderRoom.y));
+        auto warder = raid.the(warderEntry);
+        const warderFlags = warder.values.unitFlags;
+        raid.engage(rock);
+        raid.run(1.seconds);
+
+        void battleIn(uint secondsUntil, bool active)
+        {
+            auto state = raid.w.context.worldPvp.state.dup;
+            state.wintergrasp.until = raid.w.context.unixTime + secondsUntil;
+            state.wintergrasp.battling = active;
+            raid.w.context.worldPvp.heard(state);
+            raid.w.db.saveWorldState(wintergraspSaveId, savedWintergrasp(state.wintergrasp));
+        }
+
+        battleIn(902, false);
+        raid.run(1.seconds);
+        assert(!raid.hero().auras.find(warning) && !(storm.values.unitFlags & banish));
+        battleIn(900, false);
+        assert(raid.runUntil(() => raid.hero().auras.find(warning) !is null && raid.hero(1).auras.find(warning) !is null,
+            2.seconds), "the native warning should reach both players at fifteen minutes");
+        assert(!(storm.values.unitFlags & banish), "a warning leaves the idle boss attackable");
+
+        battleIn(603, false);
+        raid.run(1.seconds);
+        assert(!(storm.values.unitFlags & banish), "the idle watcher remains open more than ten minutes out");
+        battleIn(600, false);
+        assert(raid.runUntil(() => (storm.values.unitFlags & banish) == banish, 2.seconds));
+        assert((warder.values.unitFlags & banish) == banish, "the warders banish alongside their bosses");
+        assert(rock.ai.inCombat && !(rock.values.unitFlags & banish), "a fight already under way may finish");
+        raid.moveHeroes(storm.position);
+        rock.ai.evadeWithLinked();
+        assert(raid.runUntil(() => (rock.values.unitFlags & banish) == banish, 2.seconds),
+            "the watcher banishes once it is out of combat");
+        raid.heroes[0].write(Opcode.CMSG_ATTACKSWING, ClientGuid(storm.guid));
+        raid.run(1.seconds);
+        assert(!storm.ai.inCombat, "an idle boss cannot be pulled during the banish");
+
+        battleIn(1_200, true);
+        raid.restartAfterCrash();
+        assert(raid.w.context.worldPvp.state.wintergrasp.battling, "Wintergrasp published the battle kept in the database");
+        storm = raid.the(emalon);
+        raid.map.loadCell(cellKeyAt(warderRoom.x, warderRoom.y));
+        assert(raid.runUntil(() => (storm.values.unitFlags & banish) == banish, 2.seconds),
+            "the restored copy follows the active battle");
+        assert(!raid.hero().auras.find(warning), "the warning is gone during battle");
+
+        battleIn(8_000, false);
+        assert(raid.runUntil(() => !(storm.values.unitFlags & banish), 2.seconds), "new fights are possible after battle");
+        assert(raid.the(warderEntry).values.unitFlags == warderFlags, "the warder's original flags are restored");
+        raid.engage(storm);
+        assert(storm.ai.inCombat);
+    }
+
     private void clearVault(ubyte mode)
     {
         auto raid = new Scene(vault, spawnOf(vault, archavon), [classWarrior, classPaladin, classPriest, classMage],

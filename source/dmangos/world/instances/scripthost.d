@@ -95,6 +95,7 @@ final class InstanceScript : InstanceHost
     private Rebindable!(const ClientData) clientData;
     private uint delegate() shipClock;
     private long delegate() calendarClock;
+    uint delegate(uint) outdoorPvpState;
 
     /// Map services available to this script once its copy has been opened.
     void attachTo(Map opened, WorldContext world, const ClientData client, uint delegate() clock, long delegate() calendar)
@@ -830,6 +831,13 @@ final class InstanceScript : InstanceHost
     }
 
     long hostUnixTime() { return calendarClock is null ? 0 : calendarClock(); }
+    uint hostOutdoorPvpState(uint id) { return outdoorPvpState is null ? 0 : outdoorPvpState(id); }
+
+    bool hostCreatureFighting(EntityRef creature)
+    {
+        auto c = creatureOf(creature);
+        return c !is null && c.ai.inCombat;
+    }
 
     ActionResult hostDoor(EntityRef door, bool open)
     {

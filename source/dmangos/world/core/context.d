@@ -1381,6 +1381,11 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     private void wireMapScript(InstanceScript script, Map created)
     {
         script.attachTo(created, this, clientData_, &fleet.transportNow, &unixTime);
+        script.outdoorPvpState = (uint id) {
+            uint value;
+            worldPvp.state.wintergrasp.worldState(id, value);
+            return value;
+        };
         script.spawnObjects = &spawnDungeonObjects;
         script.signalObject = &objectScripts.gameObjectSignalled;
         script.respawnObjectOf = &respawnObjectOfEntry;

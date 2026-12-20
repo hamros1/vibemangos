@@ -94,6 +94,8 @@ interface InstanceHost
     void hostLoadCell(Location at);
     uint hostInstanceId();
     long hostUnixTime();
+    uint hostOutdoorPvpState(uint id);
+    bool hostCreatureFighting(EntityRef creature);
     void hostStartTimedAchievements(uint event);
     ActionResult hostDoor(EntityRef door, bool open);
     ActionResult hostBuilding(EntityRef object, DestructionState state);
@@ -207,6 +209,12 @@ struct InstanceContext
 
     /// UTC Unix seconds for an instance deadline that continues while the copy is unloaded.
     @property long unixTime() { return host.hostUnixTime(); }
+
+    /// An outdoor PvP world state supplied by the service that owns the battle.
+    uint outdoorPvpState(uint id) { return host.hostOutdoorPvpState(id); }
+
+    /// Whether a creature is still in combat, including while it has no current victim.
+    bool fighting(EntityRef creature) { return host.hostCreatureFighting(creature); }
 
     /// The copy's mode as stored in MapDifficulty.dbc. A Wrath raid uses 0/1 for 10/25 normal and 2/3 for heroic.
     @property ubyte difficulty() const pure nothrow @nogc @safe { return difficulty_; }
