@@ -18,6 +18,7 @@ static if (isWotlk)
     private enum uint[3] visionDoors = [194_637, 194_635, 194_636];
     private enum uint[2] keys = [194_628, 194_752], gifts = [194_821, 194_822];
     private enum uint algalonCredit = 65_184;
+    private enum uint heraldArmor = 226, heraldWeapons = 232;
     private enum uint observerTimer = 4132, observerMinutes = 4131;
 
     package struct InnerSanctum
@@ -31,7 +32,10 @@ static if (isWotlk)
         @transient private EncounterState yogg, algalon;
         @transient private int vision = -1;
         @transient private ubyte phase;
-        @transient private bool revealed, descentCleared;
+        @transient private bool revealed, descentCleared, heraldGear;
+
+        /// The attempt and the weapon recheck both qualified when Algalon was defeated.
+        @property bool heraldQualified() const { return observed && heraldGear; }
 
         @property uint keepersHelping() const
         {
@@ -216,15 +220,22 @@ static if (isWotlk)
                 if (observed)
                     return true;
                 algalon = cast(EncounterState)e.value;
-                if (algalon == EncounterState.inProgress && !deadline)
+                if (algalon == EncounterState.inProgress)
                 {
-                    deadline = copy.unixTime + 3600;
-                    timers.every(InnerStep.clock, 1.seconds);
-                    updateClock(copy, timers);
-                    copy.checkpoint();
+                    const levels = copy.equippedItemLevels();
+                    heraldGear = copy.difficulty == 0 && levels.armor <= heraldArmor && levels.weapons <= heraldWeapons;
+                    if (!deadline)
+                    {
+                        deadline = copy.unixTime + 3600;
+                        timers.every(InnerStep.clock, 1.seconds);
+                        updateClock(copy, timers);
+                        copy.checkpoint();
+                    }
                 }
                 else if (algalon == EncounterState.done)
                 {
+                    // A player can change weapons during the fight. Check again before giving the spell credit.
+                    heraldGear = heraldGear && copy.equippedItemLevels().weapons <= heraldWeapons;
                     observed = true;
                     timers.clear();
                     copy.worldState(observerTimer, 0);

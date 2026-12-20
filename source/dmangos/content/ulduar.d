@@ -357,6 +357,7 @@ static if (isWotlk)
                 copy.answer(inner.keepersHelping <= 607 - e.id);
                 break;
             case 608: copy.answer(valanyrReforged); break;
+            case 10_678: copy.answer(inner.heraldQualified); break;
             default:
                 if (!judgeWings(copy, e.id, towerMask, assembly, keepers, inner))
                     feats.judge(copy, e);

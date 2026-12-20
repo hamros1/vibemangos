@@ -64,6 +64,13 @@ struct Restored
 {
 }
 
+/// Highest base item levels worn in the instance, grouped by equipment slot.
+struct EquippedItemLevels
+{
+    uint armor; /// Armor, jewelry, and other gear outside the hands and ranged slots. Shirts and tabards are ignored.
+    uint weapons; /// Main hand, off hand, and ranged slots, including shields and relics.
+}
+
 /// The core's side of a dungeon script's context.
 interface InstanceHost
 {
@@ -121,6 +128,7 @@ interface InstanceHost
     bool hostRespawnObject(uint entry, uint seconds);
     ActionResult hostUseObject(EntityRef object);
     size_t hostPlayers(EntityRef[] into);
+    EquippedItemLevels hostEquippedItemLevels();
     ActionResult hostZoneCombat(EntityRef creature);
     EntityRef hostSummonObject(uint entry, Location at, uint seconds);
     size_t hostCreaturesNear(Location at, uint entry, float range, EntityRef[] into);
@@ -375,6 +383,9 @@ struct InstanceContext
 
     /// The players in the copy, as many as `into` holds.
     size_t players(EntityRef[] into) { return host.hostPlayers(into); }
+
+    /// The highest base item levels worn by any player in this copy.
+    EquippedItemLevels equippedItemLevels() { return host.hostEquippedItemLevels(); }
 
 
     // Dungeon scripts:

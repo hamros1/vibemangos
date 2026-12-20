@@ -186,6 +186,8 @@ final class TestInstance : InstanceHost
     ActionResult hostDespawnObject(EntityRef o) { log ~= format("despawn object %s", o.entry); return ActionResult.ok; }
     bool hostRespawnObject(uint, uint) { return false; }
     ActionResult hostUseObject(EntityRef) { return ActionResult.ok; }
+    EquippedItemLevels hostEquippedItemLevels() { return EquippedItemLevels.init; }
+
     size_t hostPlayers(EntityRef[] into)
     {
         if (!players || into.length == 0)

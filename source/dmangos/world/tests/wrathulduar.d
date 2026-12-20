@@ -47,6 +47,7 @@ static if (isWotlk)
         runUlduar(0);
         runUlduar(1);
         expirePlanetarium();
+        checkHeraldOfTheTitans();
         partKeepers();
     }
 
@@ -493,8 +494,82 @@ static if (isWotlk)
         raid.hurtTo(boss, 1);
         assert(raid.runUntil(() => raid.ask(state) == EncounterState.done, 5.seconds));
         assert(raid.objects(mode ? 194_822 : 194_821).length && (raid.completedEncounters() & (1u << 13)));
+        assert(raid.earned(3_316) == !mode, "Herald is available only in the 10-player encounter");
         raid.reload();
         assert(raid.ask(state) == EncounterState.done && !raid.find(32_871), "Algalon respawned after the kill");
+    }
+
+    private enum HeraldGear { eligible, overCapArmor, overCapWeapon, upgradedWeapon, retry }
+
+    /// The credit spell uses the gear of the whole raid and rechecks weapons after a real combat swap.
+    private void checkHeraldOfTheTitans()
+    {
+        import dmangos.world.core.defines : equipmentSlotBack, equipmentSlotMainhand, equipmentSlotOffhand;
+
+        enum state = tag!"ulduar.algalon";
+        enum uint titanguard = 45_110, borealGuard = 45_877, drapeOfTheLithe = 45_224;
+        enum uint flutteringSapphironDrape = 49_307, crusadersGlory = 47_967;
+        const console = Position(1646.18f, -174.69f, 427.25f);
+        const room = Position(1632.668f, -302.7656f, 417.3211f);
+        foreach (gear; [HeraldGear.eligible, HeraldGear.overCapArmor, HeraldGear.overCapWeapon,
+                HeraldGear.upgradedWeapon, HeraldGear.retry])
+        {
+            auto raid = new Scene(ulduar, console, [classWarrior, classWarrior], 80);
+            give(raid, 45_796);
+            raid.use(raid.objects(194_628)[0]);
+            wearHeraldGear(raid, 1, gear == HeraldGear.overCapWeapon ? crusadersGlory : titanguard, equipmentSlotMainhand);
+            wearHeraldGear(raid, 1, borealGuard, equipmentSlotOffhand); // a 232 shield also counts as a weapon
+            const overCapArmor = gear == HeraldGear.overCapArmor || gear == HeraldGear.retry;
+            wearHeraldGear(raid, 1, overCapArmor ? flutteringSapphironDrape : drapeOfTheLithe, equipmentSlotBack);
+            raid.moveHeroes(room);
+            raid.run(400.msecs);
+            auto boss = raid.the(32_871);
+            raid.engage(boss);
+            assert(raid.ask(state) == EncounterState.inProgress);
+            if (gear == HeraldGear.overCapWeapon)
+                wearHeraldGear(raid, 1, titanguard, equipmentSlotMainhand); // downgrading after the pull cannot qualify
+            else if (gear == HeraldGear.upgradedWeapon)
+                wearHeraldGear(raid, 1, crusadersGlory, equipmentSlotMainhand); // item level 245
+            else if (gear == HeraldGear.retry)
+            {
+                raid.moveHeroes(console);
+                boss.ai.hostEvade();
+                assert(raid.runUntil(() => raid.ask(state) == EncounterState.notStarted, 12.seconds), raid.seen());
+                foreach (ref hero; raid.heroes)
+                    hero.session.character.melee.leaveCombatNow();
+                wearHeraldGear(raid, 1, drapeOfTheLithe, equipmentSlotBack);
+                raid.moveHeroes(room);
+                raid.engage(boss);
+                assert(raid.ask(state) == EncounterState.inProgress);
+            }
+            raid.hurtTo(boss, 1);
+            assert(raid.runUntil(() => raid.ask(state) == EncounterState.done, 5.seconds), raid.seen());
+            const qualifies = gear == HeraldGear.eligible || gear == HeraldGear.retry;
+            assert(raid.earned(3_316) == qualifies && raid.earned(3_316, 1) == qualifies,
+                "the whole raid shares its attempt's eligibility");
+        }
+    }
+
+    private void wearHeraldGear(Scene raid, size_t member, uint entry, ubyte slot)
+    {
+        import std.format : format;
+        import std.typecons : No;
+        import dmangos.protocol.item : ClientSwapInvItem;
+        import dmangos.world.core.defines : inventorySlotBag0, inventorySlotItemEnd, inventorySlotItemStart;
+
+        auto player = raid.heroes[member].session.character;
+        player.storeLoot(entry, 1, 0, No.sendError);
+        foreach (ubyte bagSlot; inventorySlotItemStart .. inventorySlotItemEnd)
+            if (auto item = player.state.inventory[inventorySlotBag0, bagSlot])
+                if (item.entry == entry)
+                {
+                    raid.heroes[member].write(Opcode.CMSG_SWAP_INV_ITEM, ClientSwapInvItem(bagSlot, slot));
+                    raid.listen();
+                    const worn = player.state.inventory.equipped(slot);
+                    assert(worn !is null && worn.entry == entry, format!"could not equip %s in %s"(entry, slot));
+                    return;
+                }
+        assert(0, format!"item %s is missing from the backpack"(entry));
     }
 
     private void expirePlanetarium()

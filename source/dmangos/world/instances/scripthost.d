@@ -1379,6 +1379,36 @@ final class InstanceScript : InstanceHost
         return n;
     }
 
+    EquippedItemLevels hostEquippedItemLevels()
+    {
+        import std.algorithm.comparison : max;
+        import dmangos.world.core.defines : equipmentSlotBody, equipmentSlotMainhand, equipmentSlotRanged,
+            equipmentSlotTabard, equipmentSlotEnd;
+
+        EquippedItemLevels levels;
+        if (map is null)
+            return levels;
+        foreach (player; map.playersNow())
+        {
+            if (player.state is null)
+                continue;
+            foreach (ubyte slot; 0 .. equipmentSlotEnd)
+            {
+                if (slot == equipmentSlotBody || slot == equipmentSlotTabard)
+                    continue;
+                auto item = player.state.inventory.equipped(slot);
+                if (item is null)
+                    continue;
+                const level = item.proto.details.itemLevel;
+                if (slot >= equipmentSlotMainhand && slot <= equipmentSlotRanged)
+                    levels.weapons = max(levels.weapons, level);
+                else
+                    levels.armor = max(levels.armor, level);
+            }
+        }
+        return levels;
+    }
+
     EntityRef hostSummonObject(uint entry, Location at, uint seconds)
     {
         if (map is null || summonObjectAt is null)
