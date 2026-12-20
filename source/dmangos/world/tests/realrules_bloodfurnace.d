@@ -52,7 +52,11 @@ private void maker(WorldData data, ClientData client, bool heroic)
 
 private void broggok(WorldData data, ClientData client, bool heroic)
 {
+    import std.format : format;
+    import dmangos.world.creatures.creature : Creature;
+
     auto party = new Party(data, client, 542, Position(455, 85, 10), heroic);
+    party.keepAtFullHealth = party.lastingHealth = true;
     auto lever = dungeonObject(party, 181982);
     enum doors = [181817u, 181818u, 181820u, 181821u];
     useLever(party, lever);
@@ -76,22 +80,31 @@ private void broggok(WorldData data, ClientData client, bool heroic)
     assert(dungeonObject(party, 181819).goState == goStateActive, "all four cells release Broggok");
     auto boss = party.mobs(17380)[0];
     party.hit(boss, 1);
+    Creature activeCloud;
     party.waitUntil(() {
         foreach (cloud; party.mobs(17662))
-            if (cloud.auras.find(heroic ? 38462 : 30914)) return true;
+            if (cloud.auras.find(heroic ? 38462 : 30914))
+            {
+                activeCloud = cloud;
+                return true;
+            }
         return false;
     }, 40, "Broggok's summoned cloud casts its poison");
-    import dmangos.world.session.packets : ClientTeleportAck;
-    import dmangos.protocol.opcodes : Opcode;
-    auto session = party.players[0];
-    const at = party.mobs(17662)[0].position;
-    assert(session.character.travel.teleportTo(542, at, null, party.map.instanceId, Yes.checked));
-    import dmangos.bytes : ByteWriter;
-    import dmangos.serialization : serialize;
-    ByteWriter ack;
-    serialize(ack, ClientTeleportAck(session.character.state.guid, 0, 0));
-    session.fromHome(Opcode.MSG_MOVE_TELEPORT_ACK, ack.data);
-    party.waitUntil(() => party.log.damageEvents.get(heroic ? 38463 : 30915, 0) > 0, 6, "standing in poison takes damage");
+    foreach (i; 0 .. party.players.length)
+        party.move(i, activeCloud.position);
+    const poison = heroic ? 38_463 : 30_915;
+    foreach (_; 0 .. 60)
+    {
+        if (party.log.damageEvents.get(poison, 0))
+            break;
+        party.tick();
+    }
+    const aura = activeCloud.auras.find(heroic ? 38_462 : 30_914);
+    const first = party.players[0].character.state;
+    assert(party.log.damageEvents.get(poison, 0), format!("standing in poison takes damage: %s casts, cloud at %s " ~
+        "alive %s with %s ms left on the aura, player at %s alive %s, Broggok in combat %s")(
+        party.log.casts.get(poison, 0), activeCloud.position, activeCloud.alive, aura ? aura.duration : 0,
+        first.position, first.alive, boss.ai.inCombat));
 }
 
 private void kelidan(WorldData data, ClientData client, bool heroic)
