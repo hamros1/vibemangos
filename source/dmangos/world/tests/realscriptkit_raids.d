@@ -862,6 +862,12 @@ final class Scene
         return s is null ? int.min : s.ask(EntityRef.init, id);
     }
 
+    /// Whether the instance script accepts `criterion` for the first character.
+    bool achievementCondition(uint criterion)
+    {
+        return w.context.instanceScript(instance).conditionFor(criterion, hero.guid);
+    }
+
     /// How far hero `k` has come with an achievement's criterion (3.3.5a).
     static if (isWotlk)
     ulong criterion(size_t k, uint id)
