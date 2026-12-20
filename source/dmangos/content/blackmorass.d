@@ -554,6 +554,7 @@ struct Temporus
 @creature("boss_aeonus")
 struct Aeonus
 {
+    // own timers: check for nearby Time Keepers even before combat. Thrash is applied on spawn and reset.
     // "Let us see what fate has in store....", "One less obstacle in our way!", "No one will stop us!", "We will
     // triumph. It is only a matter... of time."
     static immutable words = RiftWords(16_828, 16_831, 16_832, 16_830);
