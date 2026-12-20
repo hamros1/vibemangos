@@ -1363,6 +1363,7 @@ dmangos.scripting.api.SpellRule.effectChances variable G3h
 dmangos.scripting.api.SpellRule.effectRadius variable G3f
 dmangos.scripting.api.SpellRule.explicitTargetEffects variable h
 dmangos.scripting.api.SpellRule.facesTaunter variable b
+dmangos.scripting.api.SpellRule.groundTicksOnTarget variable b
 dmangos.scripting.api.SpellRule.harmsCaster variable b
 dmangos.scripting.api.SpellRule.harmsFriendsAround variable b
 dmangos.scripting.api.SpellRule.keptThroughCrash variable b

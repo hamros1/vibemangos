@@ -34,7 +34,8 @@ struct Sapphiron
         tailSweep = 15_847,
         lifeDrain = 28_542,
         summonBlizzard = 28_560,
-        chill = 28_534, /// his blizzard's: a patch of cold where it is, every three seconds
+        chill = 28_534, /// his blizzard summons a patch of cold where it is every three seconds
+        chillArea = 28_547,
         dragonHover = 18_430,
         icebolt = 28_522,
         frostBreathDummy = 30_101, frostBreath = 28_524, iceboltImmunity = 31_800,
@@ -278,6 +279,8 @@ immutable SpellRule[] spellRules = [
     // The 40-player Classic encounter curses ten random players (Warcraft Wiki, Sapphiron (Classic)).
     SpellRule(Sapphiron.lifeDrain, keptThroughCrash: true, areaRandomPlayerLimit: byVersion!(10, 0, 0)),
     SpellRule(Sapphiron.frostAuraTick, resistsPeriodicDamage: byVersion!(1, 0, 0) != 0),
+    SpellRule(Sapphiron.chillArea, resistsPeriodicDamage: byVersion!(1, 0, 0) != 0,
+        groundTicksOnTarget: byVersion!(1, 0, 0) != 0),
     SpellRule(Kelthuzad.frostBlast, keptThroughCrash: true, pausesWithFight: true, savedEachTick: true),
     SpellRule(Kelthuzad.manaDetonation, keptThroughCrash: true, pausesWithFight: true),
     SpellRule(DetonateManaKelthuzad.detonation, harmsFriendsAround: true),

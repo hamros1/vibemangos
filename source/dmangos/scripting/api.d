@@ -1597,6 +1597,9 @@ struct SpellRule
 
     /// A creature's damage-over-time effect rolls partial school resistance on a player.
     bool resistsPeriodicDamage;
+
+    /// A ground aura applies on contact and carries its damage ticks on each target.
+    bool groundTicksOnTarget;
 }
 
 /**

@@ -1338,8 +1338,9 @@ final class RemoteSpells
             return;
         if (!damagingGroundEffect(*spell, message.effect))
         {
+            const ticks = context.scripts.rule(spell.id).groundTicksOnTarget ? Yes.ticksOnTarget : No.ticksOnTarget;
             if (refreshGroundAura(victim, spell, message.effect, message.caster, message.casterLevel,
-                message.auraMs, message.auraValues) && victim.kind == UnitKind.creature)
+                message.auraMs, message.auraValues, ticks) && victim.kind == UnitKind.creature)
             {
                 const blow = Blow.spell();
                 dealRemoteDamage(caster, victim, 0, blow);
@@ -1516,8 +1517,11 @@ final class RemoteSpells
                 hitGroundTarget(caster, spell, target, message.groundAmount);
         }
         else
+        {
+            const ticks = context.scripts.rule(spell.id).groundTicksOnTarget ? Yes.ticksOnTarget : No.ticksOnTarget;
             refreshGroundAura(target, spell, message.effect, caster.guid, message.casterLevel,
-                message.auraMs, message.auraValues);
+                message.auraMs, message.auraValues, ticks);
+        }
     }
 
     package void applyRemoteChannelUpdate(ushort peer, const ref AreaDamage message,

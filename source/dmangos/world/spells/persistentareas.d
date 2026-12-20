@@ -70,7 +70,7 @@ bool admitGroundDamage(UnitRef target, const(SpellInfo)* spell, ulong caster, ui
 
 /// A remote ground aura is renewed without adding stacks or rerunning application effects.
 bool refreshGroundAura(UnitRef victim, const(SpellInfo)* spell, size_t effect, ulong caster, uint level,
-    int remaining, const int[3] values)
+    int remaining, const int[3] values, Flag!"ticksOnTarget" ticksOnTarget = No.ticksOnTarget)
 {
     import dmangos.world.combat.unit : UnitKind;
 
@@ -79,12 +79,15 @@ bool refreshGroundAura(UnitRef victim, const(SpellInfo)* spell, size_t effect, u
     foreach (aura; victim.auraSet.list)
         if (aura.spell is spell && aura.caster == caster && (aura.effects & (1 << effect)))
         {
-            aura.duration = remaining;
-            if (victim.kind == UnitKind.player)
-                victim.session.auras.sendDuration(aura);
+            if (!ticksOnTarget || aura.duration < remaining)
+            {
+                aura.duration = remaining;
+                if (victim.kind == UnitKind.player && !ticksOnTarget)
+                    victim.session.auras.sendDuration(aura);
+            }
             return false;
         }
-    auto aura = makeGroundAura(spell, effect, caster, level, remaining, values);
+    auto aura = makeGroundAura(spell, effect, caster, level, remaining, values, ticksOnTarget);
     if (victim.kind == UnitKind.player)
     {
         return victim.session.auras.add(aura);
@@ -99,7 +102,7 @@ bool refreshGroundAura(UnitRef victim, const(SpellInfo)* spell, size_t effect, u
 }
 
 private auto makeGroundAura(const(SpellInfo)* spell, size_t effect, ulong caster, uint level,
-    int remaining, const int[3] values)
+    int remaining, const int[3] values, Flag!"ticksOnTarget" ticksOnTarget = No.ticksOnTarget)
 {
     import dmangos.world.spells.auras : enableAuraEffect, makeAura;
     import dmangos.world.spells.ids : SpellEffect;
@@ -108,7 +111,7 @@ private auto makeGroundAura(const(SpellInfo)* spell, size_t effect, ulong caster
     aura.effects = 0;
     const area = spell.effect[effect];
     foreach (i, kind; spell.effect)
-        if (kind == area && (area == SpellEffect.applyAreaAuraEnemy || !damagingGroundEffect(*spell, i))
+        if (kind == area && (ticksOnTarget || area == SpellEffect.applyAreaAuraEnemy || !damagingGroundEffect(*spell, i))
             && spell.casting.radiusIndex[i] == spell.casting.radiusIndex[effect])
             enableAuraEffect(aura, i, values[i]);
     aura.detachedChannel = true;
@@ -125,6 +128,7 @@ struct PersistentArea
     int amplitude;  /// ms between ticks
     int timer;      /// ms to the next tick
     int left;       /// ms it lasts yet
+    bool ticksOnTarget; /// from the spell rule, also when a ground object is restored
     bool[ulong] holding; /// those its aura is on: till they leave it, or it ends
 }
 
@@ -178,15 +182,17 @@ package(dmangos.world) PersistentArea[] readGroundAreas(ref Caster caster, ref B
         const value = reader.read!int, amplitude = reader.read!int, timer = reader.read!int, left = reader.read!int;
         const holders = reader.read!uint;
         reader.ensureAvailable(cast(size_t) holders * ulong.sizeof);
+        const ticksOnTarget = spell !is null && caster.lore.scriptRuntime.rule(spell.id).groundTicksOnTarget;
         if (spell is null || effect >= spell.effect.length || spell.effect[effect] != SpellEffect.persistentAreaAura
-            || amplitude <= 0 || timer <= 0 || left <= elapsed || !(radius > 0))
+            || amplitude <= 0 || timer <= 0 || left <= elapsed || !(radius > 0)
+            || (ticksOnTarget && damagingGroundEffect(*spell, effect)))
         {
             reader.readBytes(cast(size_t) holders * ulong.sizeof);
             continue;
         }
         auto spot = new DynamicObject(counter, caster.guid, spell.id, effect, radius, at);
         const nextTick = elapsed < timer ? timer - elapsed : amplitude - (elapsed - timer) % amplitude;
-        auto area = PersistentArea(spot, spell, effect, value, amplitude, nextTick, left - elapsed);
+        auto area = PersistentArea(spot, spell, effect, value, amplitude, nextTick, left - elapsed, ticksOnTarget);
         foreach (j; 0 .. holders)
             area.holding[reader.read!ulong] = true;
         caster.map.addObject(spot);
@@ -207,6 +213,9 @@ void makePersistentArea(ref Caster caster, ref PersistentArea[] areas, const(Spe
     import dmangos.world.spells.modifiers : SpellModOp;
 
     auto lore = caster.lore;
+    const ticksOnTarget = lore.scriptRuntime.rule(spell.id).groundTicksOnTarget;
+    if (ticksOnTarget && damagingGroundEffect(*spell, i))
+        return; // the paired non-damaging ground effect carries both effects on each occupant
     const r = caster.spellMod(SpellModOp.radius, spell, radius(*spell, i, lore.clientData)),
         ms = caster.modDuration(spell, duration(*spell, lore.clientData, caster.level));
     if (r <= 0 || ms <= 0)
@@ -220,7 +229,7 @@ void makePersistentArea(ref Caster caster, ref PersistentArea[] areas, const(Spe
     int amplitude = spell.casting.amplitude[i] > 0 ? spell.casting.amplitude[i] : 1000;
     if (auto p = caster.character) // 2.x: a hasted Blizzard ticks as often in its shorter time (`hasteOnDuration`)
         amplitude = cast(int)(amplitude * p.spells.hasteOnDuration(spell));
-    areas ~= PersistentArea(spot, spell, i, value, amplitude, amplitude, ms);
+    areas ~= PersistentArea(spot, spell, i, value, amplitude, ticksOnTarget ? 1 : amplitude, ms, ticksOnTarget);
 }
 
 /// A persistent area's aura amounts: its own effect's (the spot's value), the others' as cast.
@@ -311,6 +320,64 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
     }
 }
 
+/// Apply a ground aura on entry, preserving each target's periodic timer across overlapping areas of this caster.
+private void updateGroundAuraOccupants(ref Caster caster, const(PersistentArea)[] areas, size_t index,
+    ref PersistentArea area, int diff)
+{
+    import std.algorithm.comparison : min;
+
+    area.left -= diff;
+    bool[ulong] present;
+    if (area.left > 0)
+    {
+        const at = area.spot.position, r = area.spot.radius;
+        void observe(UnitRef unit)
+        {
+            if (!unit.alive || !withinGroundArea(unit.position, at, r) || !caster.hostileTo(unit))
+                return;
+            present[unit.combatGuid] = true;
+            if (auto aura = unit.auraSet.find(area.spell.id, caster.guid))
+            {
+                if (aura.duration < area.left)
+                    aura.duration = area.left;
+                return;
+            }
+            refreshGroundAura(unit, area.spell, area.effect, caster.guid, caster.level, area.left,
+                areaAuraValues(caster, area), Yes.ticksOnTarget);
+        }
+        foreach (unit; caster.map.playersNear(at, r))
+            observe(unit);
+        foreach (creature; caster.map.creaturesNear(at, r))
+            if (creature.guid != caster.guid && creature.ai !is null)
+                observe(caster.map.unitOf(creature));
+        if (caster.lore.cluster.sendAreaDamage !is null && (area.timer -= diff) <= 0)
+        {
+            enum remoteUpdateMs = 100;
+            area.timer = remoteUpdateMs;
+            const grace = remoteUpdateMs + 2 * cast(int) caster.lore.settings.updateIntervalMs;
+            tickReplicas(caster, area, hurts: false, damage: 0, holdMs: min(area.left, grace));
+        }
+    }
+    foreach (guid; area.holding.byKey)
+    {
+        if (guid in present)
+            continue;
+        auto unit = caster.map.unit(guid);
+        bool covered;
+        if (unit.alive)
+            foreach (other, ref patch; areas)
+                if (other != index && patch.left > 0 && patch.spell is area.spell
+                    && withinGroundArea(unit.position, patch.spot.position, patch.spot.radius))
+                {
+                    covered = true;
+                    break;
+                }
+        if (!covered)
+            loseAreaAura(caster, guid, area.spell);
+    }
+    area.holding = present;
+}
+
 /// The spots' ticks and ends.
 void updatePersistentAreas(ref Caster caster, ref PersistentArea[] areas, int diff)
 {
@@ -321,6 +388,16 @@ void updatePersistentAreas(ref Caster caster, ref PersistentArea[] areas, int di
     const clustered = caster.lore.cluster.sendAreaDamage !is null;
     foreach_reverse (k, ref area; areas)
     {
+        if (area.ticksOnTarget)
+        {
+            updateGroundAuraOccupants(caster, areas, k, area, diff);
+            if (area.left <= 0)
+            {
+                map.removeObject(area.spot.guid);
+                areas = areas[0 .. k] ~ areas[k + 1 .. $];
+            }
+            continue;
+        }
         area.timer -= min(diff, area.left);
         area.left -= diff;
         while (area.timer <= 0)
