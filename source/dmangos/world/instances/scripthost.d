@@ -19,6 +19,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.instancefleet : InstanceVessel;
 import dmangos.world.data.clientdata : ClientData;
+import dmangos.world.data.database : InstanceChestRecord;
 import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.spells.difficulty : hasScriptAura, removeScriptAura;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, decodeBundle, encodeBundle;
@@ -59,8 +60,9 @@ final class InstanceScript : InstanceHost
     {
         ScriptRuntime runtime;
         ScriptHandle handle;
-        void delegate(string data, bool checkpoint) persist;
+        void delegate(string data, bool checkpoint, const(InstanceChestRecord)[] rewards) persist;
         string saved;
+        InstanceChestRecord[] earnedRewards;
         uint id, mapId;
         bool world; // a continent's script (`@world`), kept in memory only
         EntityRef[] durableSummons;
@@ -142,7 +144,8 @@ final class InstanceScript : InstanceHost
      * `persist` writes its state back. Null if no script serves `name`.
      */
     static InstanceScript make(ScriptRuntime runtime, string name, uint id, uint mapId, string data,
-        void delegate(string data, bool checkpoint) persist, scope EntityRef delegate(MigrantKind, uint) nativeSpawn,
+        void delegate(string data, bool checkpoint, const(InstanceChestRecord)[] rewards) persist,
+        scope EntityRef delegate(MigrantKind, uint) nativeSpawn,
         scope bool delegate(uint) defeated)
     {
         if (runtime is null || !runtime.serves(ScriptKind.instance, name))
@@ -474,6 +477,15 @@ final class InstanceScript : InstanceHost
     private uint dungeonCreditsSent;
     private bool drainingEvents, needsCheckpoint;
 
+    /// Keep a reward spawned during an encounter handler with the state saved after that handler and its events.
+    package(dmangos.world) bool stageReward(const ref InstanceChestRecord reward)
+    {
+        if (persist is null || !(raising || drainingEvents))
+            return false;
+        earnedRewards ~= reward;
+        return true;
+    }
+
     /// Its schedules, `ms` milliseconds on (nothing to do when none is pending).
     void tick(int ms)
     {
@@ -664,7 +676,7 @@ final class InstanceScript : InstanceHost
     {
         if (persist is null || summonsPending) // wait for the saved actors before writing another checkpoint
             return;
-        checkpoint |= checkpointChanges;
+        checkpoint |= checkpointChanges || earnedRewards.length != 0;
         string summons;
         if ((durableSummons.length || durableScripts.length) && !checkpoint && sinceSummonSave < 2_000)
             return;
@@ -700,10 +712,11 @@ final class InstanceScript : InstanceHost
 
         const encounters = completeMask ? encounterMaskPrefix ~ to!string(completeMask) : "";
         const data = instanceDataPrefix ~ toHex(w.data) ~ encounters ~ summons;
-        if (data != saved)
+        if (data != saved || earnedRewards.length)
         {
             saved = data;
-            persist(data, checkpoint);
+            persist(data, checkpoint, earnedRewards);
+            earnedRewards = null;
         }
     }
 

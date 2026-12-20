@@ -630,7 +630,7 @@ private void instanceBinds(WorldDatabase db, string name)
     const where = name ~ ", instance binds";
     db.saveInstance(5001, 33, 0, 0);
     db.saveInstance(5001, 33, 500, 0); // made again: replaced
-    db.saveInstanceData(5001, "state");
+    db.saveInstanceData(5001, "before reward");
     db.saveInstance(5002, 34, 0, 1);
     db.saveInstanceBind(group: false, owner: 9501, instance: 5001, permanent: false);
     db.saveInstanceBind(group: false, owner: 9501, instance: 5001, permanent: true); // bound again: replaced
@@ -641,7 +641,7 @@ private void instanceBinds(WorldDatabase db, string name)
     const expires = Clock.currTime.toUnixTime() + 3600;
     const chest = InstanceChestRecord(5001, 88, expires, "loot");
     const corpse = InstanceCorpseRecord(5001, 89, expires + 1, "corpse");
-    db.saveInstanceChest(chest);
+    db.saveInstanceRewards(5001, "state", [chest]);
     db.saveInstanceCorpse(corpse, respawnAt: 0);
     db.saveRaidReset(33, expires + 2);
 

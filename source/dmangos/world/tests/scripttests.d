@@ -1957,12 +1957,14 @@ unittest
     import dmangos.scripting.api : CreatureDied, EntityRef;
     import dmangos.scripting.registry : ScriptRuntime;
     import dmangos.content.deadmines : rhahkZor;
+    import dmangos.world.data.database : InstanceChestRecord;
     import dmangos.world.instances.scripthost : InstanceScript;
     import dmangos.world.objects : HighGuid, makeGuid;
 
     bool[] checkpoints;
     auto script = InstanceScript.make(ScriptRuntime.of!(dmangos.content.deadmines)(), "instance_deadmines", 1, 36,
-        null, (string, bool checkpoint) { checkpoints ~= checkpoint; }, (MigrantKind, uint) => EntityRef.init,
+        null, (string, bool checkpoint, const(InstanceChestRecord)[]) { checkpoints ~= checkpoint; },
+        (MigrantKind, uint) => EntityRef.init,
         (uint) => false);
     const guard = EntityRef(makeGuid(HighGuid.unit, rhahkZor, 90002));
     script.raiseCheckpointed(CreatureDied(guard, EntityRef.init, false));
@@ -1975,7 +1977,8 @@ unittest
     // Progress is a checkpoint of itself, from an event that asks for none and a script that does not either.
     checkpoints = null;
     script = InstanceScript.make(ScriptRuntime.of!(dmangos.content.deadmines)(), "instance_deadmines", 2, 36,
-        null, (string, bool checkpoint) { checkpoints ~= checkpoint; }, (MigrantKind, uint) => EntityRef.init,
+        null, (string, bool checkpoint, const(InstanceChestRecord)[]) { checkpoints ~= checkpoint; },
+        (MigrantKind, uint) => EntityRef.init,
         (uint) => false);
     script.raise(CreatureDied(guard, EntityRef.init, false));
     assert(checkpoints == [true], "the script's progress was not checkpointed");

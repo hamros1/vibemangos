@@ -706,7 +706,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         fleet_ = new Ships(this);
         dbScripts = new DbScripts(this, this, this, fleet_, cluster_);
         tickets = new TicketDesk;
-        objectRespawns_ = new ObjectRespawns(this, fleet_, cluster_, dbScripts);
+        objectRespawns_ = new ObjectRespawns(this, fleet_, cluster_, dbScripts, &stageInstanceReward);
         objectScripts_ = new ObjectScripts(this, services_);
         groupRelay_ = new GroupRelay(this, cluster_, remotePlayers);
         remoteSpells_ = new RemoteSpells(this, fleet_, cluster_, dbScripts, objectScripts_, remotePlayers);
@@ -1273,30 +1273,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             {
                 auto state = instance in dungeons.instances;
                 auto script = InstanceScript.make(scripts, *name, instance, id, state is null ? null : state.data,
-                    (string saved, bool checkpoint) {
-                        const durable = checkpoint && config.cluster.enabled && dungeons.hostsDungeon(id) && canWrite();
-                        // The gateway picks the recovery map from the saved character's position. The quest credit
-                        // the script gave (Ysida saved, "Dead Man's Plea" done) is kept with the checkpoint that
-                        // records it, or a crash would leave the encounter done and the credit lost for the lockout.
-                        if (durable)
-                            foreach (who; created.playersNow())
-                                if (auto session = cast(Character) who)
-                                {
-                                    if (!session.savedUnread)
-                                        session.quests.save();
-                                    const progress = who.state.progress(session.secondsInWorld());
-                                    database.saveProgress(progress);
-                                }
-                        if (auto st = instance in dungeons.instances)
-                            st.data = saved;
-                        database.saveInstanceData(instance, saved);
-                        if (durable && settleWrites())
-                        {
-                            import dmangos.log : info;
-
-                            info!"instance %s of map %s saved an encounter checkpoint"(instance, id);
-                        }
-                    }, (MigrantKind kind, uint guid) {
+                    (string saved, bool checkpoint, const(InstanceChestRecord)[] rewards) =>
+                        persistEncounter(created, saved, checkpoint, rewards), (MigrantKind kind, uint guid) {
                         if (kind == MigrantKind.gameObject)
                         {
                             const spawn = gameObjectSpawnOf(guid);
@@ -1384,6 +1362,40 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                 if (ship.map == id)
                     created.addEverywhere(ship.object);
         return created;
+    }
+
+    private bool stageInstanceReward(const ref InstanceChestRecord reward)
+    {
+        auto script = instanceScript(reward.instance);
+        return script !is null && script.stageReward(reward);
+    }
+
+    private void persistEncounter(Map map, string saved, bool needsCheckpoint, const(InstanceChestRecord)[] rewards)
+    {
+        const instance = map.instanceId;
+        const durable = needsCheckpoint && config.cluster.enabled && dungeons.hostsDungeon(map.id) && canWrite();
+        // The gateway needs the character's position and any quest credit the encounter gave (such as Ysida's).
+        if (durable)
+            foreach (who; map.playersNow())
+                if (auto session = cast(Character) who)
+                {
+                    if (!session.savedUnread)
+                        session.quests.save();
+                    const progress = who.state.progress(session.secondsInWorld());
+                    database.saveProgress(progress);
+                }
+        if (auto state = instance in dungeons.instances)
+            state.data = saved;
+        if (rewards.length)
+            database.saveInstanceRewards(instance, saved, rewards);
+        else
+            database.saveInstanceData(instance, saved);
+        if (durable && settleWrites())
+        {
+            import dmangos.log : info;
+
+            info!"instance %s of map %s saved an encounter checkpoint"(instance, map.id);
+        }
     }
 
     private void wireMapScript(InstanceScript script, Map created)

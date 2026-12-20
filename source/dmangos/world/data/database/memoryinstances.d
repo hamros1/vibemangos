@@ -23,6 +23,13 @@ package mixin template MemoryInstanceStore()
             if (r.id == id)
                 r.data = data;
     }
+
+    void saveInstanceRewards(uint id, string data, const(InstanceChestRecord)[] chests)
+    {
+        saveInstanceData(id, data);
+        foreach (ref chest; chests)
+            saveInstanceChest(chest);
+    }
     DungeonFightCheckpoint[] loadDungeonFights(uint instance) { return dungeonFights.get(instance, null).values; }
     void saveDungeonFight(uint instance, const DungeonFightCheckpoint fight) { dungeonFights[instance][fight.spawn] = fight; }
     void deleteDungeonFight(uint instance, uint spawn)

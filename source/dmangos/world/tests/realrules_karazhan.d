@@ -1,7 +1,9 @@
-/// Karazhan's encounters on the 2.4.3 Spell.dbc and imported world, with in-memory characters.
+/// Karazhan's encounters on the expansion clients' spell and world data.
 module dmangos.world.tests.realrules_karazhan;
 
-version (ClientTbc):
+import dmangos.clientversion : byVersion;
+
+static if (byVersion!(0, 1, 1)):
 
 import dmangos.world.tests.encountertestparty : Party;
 import dmangos.world.data.clientdata : ClientData;
@@ -28,7 +30,8 @@ private void attumen(WorldData data, ClientData client)
     import std.format : format;
 
     auto party = new Party(data, client, karazhan, Position(-11110, -1925, 49.3));
-    assert(!party.world.dungeons.instanceResetAt(party.map.instanceId), "entry alone does not save the raid");
+    const savedOnEntry = party.world.dungeons.instanceResetAt(party.map.instanceId) > 0;
+    assert(savedOnEntry == byVersion!(false, false, true), "raid entry follows the client build's binding rules");
     party.keepAtFullHealth = true;
     auto steed = party.mobs(16151)[0];
     assert(steed.ai.behaviourName == "boss_midnight", "Midnight has her script");
@@ -349,19 +352,25 @@ private void nightbane(WorldData data, ClientData client)
 /// banished, the portals gone; thirty seconds later back to them; dead, the fight is done.
 private void netherspite(WorldData data, ClientData client)
 {
+    import dmangos.world.combat.unit : Blow, dealDamage;
+
     auto party = new Party(data, client, karazhan, Position(-11078, -1615, 279.4)); // (beyond him: on no beam)
     party.keepAtFullHealth = true;
     auto boss = party.mobs(15689)[0];
     assert(boss.ai.behaviourName == "boss_netherspite");
     party.hit(boss, 1);
+    version (ClientWotlk)
+        foreach (member; party.players[1 .. $])
+            dealDamage(party.map.unit(member.character.state.guid), party.map.unitOf(boss), 1, Blow.spell());
     party.waitUntil(() => party.mobs(17367).length == 1 && party.mobs(17368).length == 1
         && party.mobs(17369).length == 1, 3, "his three portals");
     const self = EntityRef(boss.guid);
     party.waitUntil(() => boss.ai.hostHasAura(self, 30466) && boss.ai.hostHasAura(self, 30467)
         && boss.ai.hostHasAura(self, 30468), 13, "the beams on him ten seconds in");
-    // Into the green beam and out again (before the red one's: he follows its player, who cannot leave it).
+    // Soak closer to the green portal in Wrath, where the beams can overlap at the midpoint.
     const green = party.mobs(17367)[0].position, now = boss.ai.hostLocation();
-    party.move(2, Position((green.x + now.x) / 2, (green.y + now.y) / 2, now.z, 0));
+    enum soak = byVersion!(0.5f, 0.5f, 0.2f);
+    party.move(2, Position(green.x + (now.x - green.x) * soak, green.y + (now.y - green.y) * soak, now.z));
     const third = EntityRef(party.players[2].character.state.guid);
     party.waitUntil(() => boss.ai.hostHasAura(third, 30422), 4, "the green beam's buff on the player in it");
     party.move(2, Position(now.x + 25, now.y - 20, now.z, 0)); // out of every beam
@@ -374,6 +383,8 @@ private void netherspite(WorldData data, ClientData client)
     const second = EntityRef(party.players[1].character.state.guid);
     party.waitUntil(() => boss.ai.hostHasAura(second, 30421), 4, "the red beam's buff on the player in it");
     party.waitUntil(() => boss.ai.hostVictim() == second, 3, "and his attention");
+    version (ClientWotlk)
+        party.move(0, Position(mid.x + 4, mid.y + 12, mid.z)); // keep the observing client near the red-beam tank
     party.waitUntil(() => party.sawCast(38542) && party.heard(19877), 50, "banished after a minute");
     party.tick();
     assert(party.mobs(17369).length == 0, "the portals gone");
@@ -409,4 +420,15 @@ void checkKarazhan(WorldData data, ClientData client)
             passed = false;
         }
     assert(passed, "Karazhan encounter assertions failed");
+}
+
+version (ClientWotlk) version (unittest) unittest
+{
+    import dmangos.world.tests.realspelltests : RealWorld, haveRealData;
+
+    if (haveRealData())
+    {
+        auto lab = RealWorld.make();
+        checkKarazhan(lab.context.worldData, lab.context.editClientData);
+    }
 }

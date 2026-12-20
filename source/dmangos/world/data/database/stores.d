@@ -794,6 +794,9 @@ interface InstanceStore
     /// `instance.data`: its dungeon script's state.
     @Queued void saveInstanceData(uint id, string data);
 
+    /// Commits the encounter state and its newly spawned rewards together.
+    @Queued void saveInstanceRewards(uint id, string data, const(InstanceChestRecord)[] chests);
+
     /// 3.3.5a: the Titan Rune protocol begun in a copy (`deleteInstance` removes it with the copy).
     @Queued void saveTitanRune(const TitanRuneRecord rune);
 

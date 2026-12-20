@@ -343,9 +343,11 @@ static import dmangos.content.itemquests_wrath;
 static import dmangos.content.scourgeinvasion;
 static import dmangos.content.wareffort; // the war effort
 
-/// Older dungeons verified on Wrath's client and world data.
+/// Older instances served on Wrath's client and world data.
 version (ClientWotlk) private alias wrathLegacyInstances = AliasSeq!(dmangos.content.auchenai, dmangos.content.bloodfurnace,
-    dmangos.content.ramparts, dmangos.content.slavepens);
+    dmangos.content.ramparts, dmangos.content.slavepens, dmangos.content.karazhan, dmangos.content.karazhanopera,
+    dmangos.content.karazhanlibrary, dmangos.content.karazhantop, dmangos.content.karazhanterrace,
+    dmangos.content.karazhannetherspite, dmangos.content.karazhanchess);
 else private alias wrathLegacyInstances = AliasSeq!();
 
 version (ClientWotlk) private alias wrathLegacyOutland = AliasSeq!(dmangos.content.outlandbosses);

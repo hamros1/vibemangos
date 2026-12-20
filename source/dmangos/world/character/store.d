@@ -38,7 +38,7 @@ import dmangos.world.character.groupstore : GroupStatements;
 import dmangos.world.character.instancestore : InstanceStatements;
 import dmangos.world.character.storerows;
 import dmangos.world.data.database : MailItem;
-import dmangos.world.data.database : ArenaSeasonStamp, QuestActorCheckpoint, arenaSeasonSaveId, arenaSeasonStamp,
+import dmangos.world.data.database : ArenaSeasonStamp, InstanceChestRecord, QuestActorCheckpoint, arenaSeasonSaveId, arenaSeasonStamp,
     checkpointedServices, keepArenaRollover;
 
 /// Who a character belongs to.
@@ -1049,6 +1049,15 @@ final class CharacterStatements
     uint instanceMapOf(uint id) { return instanceRows.instanceMapOf(id); }
     /// ditto
     void saveInstanceData(uint id, string data) { instanceRows.saveInstanceData(id, data); }
+
+    void saveInstanceRewards(uint id, string data, const(InstanceChestRecord)[] chests)
+    {
+        characters.transaction({
+            saveInstanceData(id, data);
+            foreach (ref chest; chests)
+                saveInstanceChest(chest);
+        });
+    }
     /// ditto
     void saveTitanRune(const TitanRuneRecord rune) { instanceRows.saveTitanRune(rune); }
 

@@ -37,7 +37,10 @@ final class ObjectRespawns
     private DbScripts dbScripts; /// the database scripts under way
 
 
-    this(WorldContext world, Ships fleet, ClusterHooks cluster, DbScripts dbScripts)
+    private bool delegate(const ref InstanceChestRecord) stageReward;
+
+    this(WorldContext world, Ships fleet, ClusterHooks cluster, DbScripts dbScripts,
+        bool delegate(const ref InstanceChestRecord) stageReward)
     {
         this.env = world;
         this.context = world;
@@ -46,6 +49,7 @@ final class ObjectRespawns
         this.dbScripts = dbScripts;
         this.mapDir = world;
         this.spawnBook = world;
+        this.stageReward = stageReward;
     }
 
     /// Game objects used up: spawn guid -> when they come back (Unix time), as `gameobject_respawn` has it.
@@ -135,7 +139,8 @@ final class ObjectRespawns
             return;
         auto record = InstanceChestRecord(go.instanceId, go.spawn.guid, deadline, null);
         context.dungeons.instances[go.instanceId].chests[go.spawn.guid] = record;
-        env.worldDatabase.saveInstanceChest(record);
+        if (!stageReward(record))
+            env.worldDatabase.saveInstanceChest(record);
     }
 
     package(dmangos.world) bool restoreReward(GameObject go, const ref InstanceChestRecord reward)

@@ -1,8 +1,11 @@
-/// Karazhan's chess event on build 8606 and the imported world: King Llane taken and the game begun, Medivh's pieces
+/// Karazhan's chess event on the expansion clients and their imported worlds: King Llane taken, Medivh's pieces
 /// moving and striking, his cheat, a pawn's stalker lit, his king fallen (the curse lifted, the exit door open, the
 /// board set again for a friendly game); and a game lost (the player let go, the board set again).
 module dmangos.world.tests.realrules_chess;
-version (ClientTbc):
+
+import dmangos.clientversion : byVersion;
+
+static if (byVersion!(0, 1, 1)):
 
 import std.format : format;
 import dmangos.bytes : ByteWriter;
@@ -142,4 +145,15 @@ void checkChess(WorldData d, ClientData c)
 {
     win(d, c);
     lose(d, c);
+}
+
+version (ClientWotlk) version (unittest) unittest
+{
+    import dmangos.world.tests.realspelltests : RealWorld, haveRealData;
+
+    if (haveRealData())
+    {
+        auto lab = RealWorld.make();
+        checkChess(lab.context.worldData, lab.context.editClientData);
+    }
 }
