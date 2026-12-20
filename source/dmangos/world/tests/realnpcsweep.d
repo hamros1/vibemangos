@@ -89,6 +89,7 @@ NpcSpell[] npcSpells(const WorldData data)
 {
     import std.algorithm.sorting : sort;
     import dmangos.mysql : ConnectionInfo, MySqlConnection;
+    import dmangos.world.creatures.dbscripts : ScriptFlag;
 
     const named = worldConnection();
     auto db = new MySqlConnection(ConnectionInfo.parse(named[0]), named[1]);
@@ -160,6 +161,14 @@ NpcSpell[] npcSpells(const WorldData data)
     {
         enum uint castTriggered = 0x02, buddyAsTarget = 0x01, reverseDirection = 0x02;
         uint[][uint] movementCreatures, questStarters, questEnders, gossipCreatures;
+        bool[uint] optionScripts;
+        foreach (options; data.npcs.options)
+            foreach (ref option; options)
+                if (option.actionScriptId)
+                    optionScripts[option.actionScriptId] = true;
+        foreach (menus; data.npcs.menus)
+            foreach (ref menu; menus)
+                optionScripts.remove(menu.scriptId);
         foreach (row; db.query!"SELECT creature_def_id, script_id FROM creature_def_waypoint WHERE script_id <> 0"())
             movementCreatures[positive(row, 1)] ~= positive(row, 0);
         foreach (row; db.query!("SELECT c.def_id, m.script_id FROM creature_spawn_waypoint m JOIN creature_spawn c ON c.id = m.creature_spawn_id "
@@ -182,6 +191,11 @@ NpcSpell[] npcSpells(const WorldData data)
                     ~ "data_int_4 FROM db_script WHERE kind = '" ~ kind ~ "' AND command = 15")())
             {
                 const id = positive(row, 0), buddy = positive(row, 2), flags = positive(row, 3);
+                static if (kind == "gossip")
+                    // An option starts with the NPC as source. Reversing it without a buddy makes the player cast.
+                    if ((flags & ScriptFlag.reverseDirection) && !buddy
+                        && !(flags & (ScriptFlag.buddyByGuid | ScriptFlag.buddyByPool)) && id in optionScripts)
+                        continue;
                 // CMaNGOS: a buddy found is the source (unless it is the target), the two swapped by
                 // `SCRIPT_FLAG_REVERSE_DIRECTION`.
                 bool buddySource = buddy && !(flags & buddyAsTarget);

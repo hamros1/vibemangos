@@ -28,8 +28,6 @@
 17960: Kodo Bones Trap: no caster: no creature casts it in the data
 18163: Strength of Arko'narin: no caster: no creature casts it in the data
 18167: Holy Fire: no caster: no creature casts it in the data
-20220: Gnomish Engineering: no caster: no creature casts it in the data
-20221: Goblin Engineering: no caster: no creature casts it in the data
 22817: Fengus' Ferocity: no caster: no creature casts it in the data
 22818: Mol'dar's Moxie: no caster: no creature casts it in the data
 22820: Slip'kik's Savvy: no caster: no creature casts it in the data
@@ -72,7 +70,6 @@
 24792: Summon Royal Earth, Trigger: no caster: no creature casts it in the data
 24793: Summon Royal Water, Trigger: no caster: no creature casts it in the data
 24831: Cannon Prep: no caster: no creature casts it in the data
-26095: Felcloth Bag: no caster: no creature casts it in the data
 26313: Cluster Rocket, PURPLE - D: summonObjectWild: no object 180856 (effect 1)
 26314: Cluster Rocket, PURPLE - N: summonObjectWild: no object 180856 (effect 1)
 26315: Cluster Rocket, PURPLE - SE: summonObjectWild: no object 180856 (effect 1)
