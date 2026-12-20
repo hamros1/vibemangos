@@ -1,6 +1,6 @@
 /// The Black Morass (map 269): Opening the Dark Portal. Medivh's shield against eighteen time rifts, and Aeonus.
 ///
-/// Facts from OregonCore's and CMaNGOS-tbc's `instance_dark_portal` and `npc_time_rift`, and 2.4.3's Spell.dbc:
+/// Facts from CMaNGOS's expansion scripts and both clients' Spell.dbc:
 /// - A player at Medivh (area trigger 4288) starts it: he begins his channel, and the event's frame shows his shield
 ///   (world state 2540, from 100) and the rifts opened (2784, of 18).
 /// - A rift opens at one of four places (never the last one's), 3 seconds after the start, and then every two
@@ -22,7 +22,7 @@
 ///
 /// Approximations: the creatures walk straight to Medivh (CMaNGOS: waypoint paths), Sa'at stays a quest giver
 /// during the event, the moving portal beams are left out, and
-/// Medivh is back 30 seconds after a loss (CMaNGOS: his respawn time). In 2.4.3, the bosses banish Time Keepers.
+/// Medivh is back 30 seconds after a loss (CMaNGOS: his respawn time). The bosses banish Time Keepers.
 module dmangos.content.blackmorass;
 
 import dmangos.clientversion : byVersion;
@@ -44,7 +44,7 @@ private enum : uint
 private enum Tag atMedivh = tag!"blackmorass.at_medivh", atEntrance = tag!"blackmorass.at_entrance",
     credit = tag!"blackmorass.credit", questGiver = tag!"blackmorass.quest_giver", slain = tag!"blackmorass.slain";
 private enum Tag openGate = tag!"blackmorass.open_gate", orcsRetreat = tag!"blackmorass.retreat";
-private enum tbcPortalScene = byVersion!(0, 1, 0);
+private enum recordsDungeonEncounters = byVersion!(0, 0, 1);
 
 /// Where the rifts open (CMaNGOS-tbc `afPortalLocation`).
 private immutable Location[4] riftPlaces = [Location(-2030.832, 7024.944, 23.07182, 3.141593),
@@ -78,7 +78,7 @@ struct BlackMorass
     Schedule!(Step, 6) steps;
     EncounterState portal;
     bool dejaDied, temporusDied;
-    @transient EntityRef keeperOfMedivh, sentinel, sceneryCaster;
+    @transient EntityRef keeperOfMedivh, sentinel, sceneryCaster, finalRift;
     @transient uint shield, rifts, lastPlace, drainThirds, weakCalls;
     @transient OpenRift[] open;
     @transient Corrupter[] corrupters;
@@ -111,12 +111,15 @@ struct BlackMorass
         }
         else if (e.creature.entry == saat)
             sentinel = e.creature;
-        else static if (tbcPortalScene)
+        else if (e.creature.entry == portalDummy)
         {
-            if (e.creature.entry == portalDummy)
-                sceneryCaster = e.creature;
-            else if (e.creature.entry == portalCrystal && e.summoned && portal == EncounterState.inProgress)
-                crystals ~= e.creature;
+            sceneryCaster = e.creature;
+            copy.unitFlags(e.creature, UnitFlag.untargetable);
+        }
+        else if (e.creature.entry == portalCrystal && e.summoned && portal == EncounterState.inProgress)
+        {
+            crystals ~= e.creature;
+            copy.unitFlags(e.creature, UnitFlag.untargetable);
         }
     }
 
@@ -139,6 +142,7 @@ struct BlackMorass
         rifts = drainThirds = weakCalls = 0;
         lastPlace = uint.max;
         scenerySeconds = 0;
+        finalRift = EntityRef.init;
         open = null;
         corrupters = null;
         copy.say(keeperOfMedivh, -1_269_020); // "The time has come! Gul'dan, order your warlocks..."
@@ -165,13 +169,10 @@ struct BlackMorass
         case Step.win:
             copy.say(keeperOfMedivh, -1_269_026); // "I am grateful for your aid, champions."
             copy.respawnObject(darkPortal, 7 * 24 * 3600);
-            static if (tbcPortalScene)
-            {
-                copy.setFacing(keeperOfMedivh, 6.266f);
-                copy.signal(keeperOfMedivh, openGate);
-                formation = 0;
-                march.after(MarchStep.enter, 17_500.msecs);
-            }
+            copy.setFacing(keeperOfMedivh, 6.266f);
+            copy.signal(keeperOfMedivh, openGate);
+            formation = 0;
+            march.after(MarchStep.enter, 17_500.msecs);
             steps.after(Step.questGiver, 16_700.msecs);
             break;
         case Step.questGiver:
@@ -227,6 +228,7 @@ struct BlackMorass
         auto keeper = copy.summon(keeperEntry, ahead(at, 5));
         if (keeperEntry == aeonus)
         {
+            finalRift = rift;
             copy.say(keeper, -1_269_012); // "The time has come to shatter this clockwork universe forever!"
             corrupters ~= Corrupter(keeper);
             return; // Aeonus's rift sends nothing; no rift after his
@@ -257,9 +259,8 @@ struct BlackMorass
     /// Each second: what the open rifts send, the creatures on their way, and what corrupting costs the shield.
     private void tick(ref InstanceContext copy)
     {
-        static if (tbcPortalScene)
-            if (sceneryCaster && scenerySeconds < 11 && scenerySeconds++ % 5 == 0)
-                copy.castSpell(sceneryCaster, summonCrystal);
+        if (sceneryCaster && scenerySeconds < 11 && scenerySeconds++ % 5 == 0)
+            copy.castSpell(sceneryCaster, summonCrystal);
 
         foreach (ref r; open)
             if ((r.nextMs -= 1000) <= 0)
@@ -291,8 +292,7 @@ struct BlackMorass
         {
             // 75, 50, 25: "Champions! My shield grows weak!"
             copy.say(keeperOfMedivh, -1_269_022 - cast(int) weakCalls++);
-            static if (tbcPortalScene)
-                shatter(copy);
+            shatter(copy);
         }
         if (shield == 0)
         {
@@ -375,12 +375,18 @@ struct BlackMorass
     {
         if (e.creature == keeperOfMedivh && portal == EncounterState.inProgress)
             return lose(copy);
-        if (e.creature.entry == deja || e.creature.entry == infiniteChronoLord)
-            dejaDied = true;
-        else if (e.creature.entry == temporus || e.creature.entry == infiniteTimereaver)
-            temporusDied = true;
         if (portal != EncounterState.inProgress)
             return;
+        if (e.creature.entry == deja || e.creature.entry == infiniteChronoLord)
+        {
+            dejaDied = true;
+            static if (recordsDungeonEncounters) copy.completeEncounter(0);
+        }
+        else if (e.creature.entry == temporus || e.creature.entry == infiniteTimereaver)
+        {
+            temporusDied = true;
+            static if (recordsDungeonEncounters) copy.completeEncounter(1);
+        }
         if (e.creature.entry == aeonus)
             return win(copy);
         foreach (i, r; open)
@@ -399,9 +405,12 @@ struct BlackMorass
     {
         portal = EncounterState.done;
         steps.clear();
+        static if (recordsDungeonEncounters) copy.completeEncounter(2);
         copy.worldState(eventShown, 0);
         foreach (r; open)
             copy.despawn(r.rift);
+        if (finalRift)
+            copy.despawn(finalRift);
         open = null;
         clearCrystals(copy);
         copy.removeAura(keeperOfMedivh, medivhChannel);
@@ -422,6 +431,8 @@ struct BlackMorass
         }
         foreach (c; corrupters)
             copy.despawn(c.creature);
+        if (finalRift)
+            copy.despawn(finalRift);
         clearCrystals(copy);
         open = null;
         corrupters = null;
@@ -464,12 +475,9 @@ struct Medivh
             me.emoteState(378);
         else if (e.id == questGiver)
         {
-            me.npcFlags(2); // UNIT_NPC_FLAG_QUESTGIVER: "The Master's Touch" ends with him
-            static if (tbcPortalScene)
-            {
-                me.emoteState(0);
-                me.faceAngle(3.002f);
-            }
+            me.npcFlags(NpcFlags.questGiver); // "The Master's Touch" ends with him
+            me.emoteState(0);
+            me.faceAngle(3.002f);
         }
         else if (e.id == orcsRetreat)
         {
@@ -501,25 +509,13 @@ private struct RiftWords
     }
 }
 
-/// A boss banishes a Chrono-beacon's Time Keeper within 20 yards, as in CMaNGOS-tbc.
-private enum timeKeeperBanishRange = byVersion!(0, 20, 0);
+/// A boss banishes a Chrono-beacon's Time Keeper within 20 yards, as in CMaNGOS.
+private enum BanishStep : ubyte { check }
 
-private mixin template BanishTimeKeepers(uint text)
+private void banishNearbyKeeper(ref CreatureContext me, uint text)
 {
-    static if (timeKeeperBanishRange)
-    {
-        enum BanishStep : ubyte { check }
-        Schedule!BanishStep banishSteps;
-
-        private void watchTimeKeepers() { banishSteps.every(BanishStep.check, 500.msecs); }
-
-        void on(ref CreatureContext me, BanishStep step)
-        {
-            if (!me.casting && me.creatureNearby(timeKeeper, timeKeeperBanishRange)
-                    && me.castSelf(banishTimeKeeper) == ActionResult.ok)
-                me.sayText(text);
-        }
-    }
+    if (!me.casting && me.creatureNearby(timeKeeper, 20) && me.castSelf(banishTimeKeeper) == ActionResult.ok)
+        me.sayText(text);
 }
 
 /// Chrono Lord Deja, the sixth rift's keeper.
@@ -529,13 +525,10 @@ struct ChronoLordDeja
     // "If you will not cease this foolish quest, then you will die!", "I told you it was a fool's quest!", "Leaving so
     // soon?", "Time... is on our side."
     static immutable words = RiftWords(16_815, 16_818, 16_819, 16_816);
-    static if (timeKeeperBanishRange)
-    {
-        mixin BanishTimeKeepers!(16_817) keepers;
-        alias on = keepers.on;
-        void on(ref CreatureContext me, const ref Spawned e) { keepers.watchTimeKeepers(); }
-        void on(ref CreatureContext me, const ref Reset e) { keepers.watchTimeKeepers(); }
-    }
+    Schedule!BanishStep banishSteps;
+    void on(ref CreatureContext me, const ref Spawned e) { banishSteps.every(BanishStep.check, 500.msecs); }
+    void on(ref CreatureContext me, const ref Reset e) { banishSteps.every(BanishStep.check, 500.msecs); }
+    void on(ref CreatureContext me, BanishStep step) { banishNearbyKeeper(me, 16_817); }
     void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(words.aggro); }
     void on(ref CreatureContext me, const ref KilledUnit e) { words.slain(me, e); }
     void on(ref CreatureContext me, const ref Died e) { me.sayText(words.death); }
@@ -548,13 +541,10 @@ struct Temporus
     // "So be it... you have been warned.", "You should have left when you had the chance.", "Your days are done.",
     // "My death means... little."
     static immutable words = RiftWords(16_822, 16_825, 16_826, 16_823);
-    static if (timeKeeperBanishRange)
-    {
-        mixin BanishTimeKeepers!(16_824) keepers;
-        alias on = keepers.on;
-        void on(ref CreatureContext me, const ref Spawned e) { keepers.watchTimeKeepers(); }
-        void on(ref CreatureContext me, const ref Reset e) { keepers.watchTimeKeepers(); }
-    }
+    Schedule!BanishStep banishSteps;
+    void on(ref CreatureContext me, const ref Spawned e) { banishSteps.every(BanishStep.check, 500.msecs); }
+    void on(ref CreatureContext me, const ref Reset e) { banishSteps.every(BanishStep.check, 500.msecs); }
+    void on(ref CreatureContext me, BanishStep step) { banishNearbyKeeper(me, 16_824); }
     void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(words.aggro); }
     void on(ref CreatureContext me, const ref KilledUnit e) { words.slain(me, e); }
     void on(ref CreatureContext me, const ref Died e) { me.sayText(words.death); }
@@ -567,11 +557,8 @@ struct Aeonus
     // "Let us see what fate has in store....", "One less obstacle in our way!", "No one will stop us!", "We will
     // triumph. It is only a matter... of time."
     static immutable words = RiftWords(16_828, 16_831, 16_832, 16_830);
-    static if (timeKeeperBanishRange)
-    {
-        mixin BanishTimeKeepers!(16_829) keepers;
-        alias on = keepers.on;
-    }
+    Schedule!BanishStep banishSteps;
+    void on(ref CreatureContext me, BanishStep step) { banishNearbyKeeper(me, 16_829); }
     void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(words.aggro); }
     void on(ref CreatureContext me, const ref KilledUnit e) { words.slain(me, e); }
     void on(ref CreatureContext me, const ref Died e) { me.sayText(words.death); }
@@ -579,14 +566,12 @@ struct Aeonus
     void on(ref CreatureContext me, const ref Spawned e)
     {
         arm(me);
-        static if (timeKeeperBanishRange)
-            keepers.watchTimeKeepers();
+        banishSteps.every(BanishStep.check, 500.msecs);
     }
     void on(ref CreatureContext me, const ref Reset e)
     {
         arm(me);
-        static if (timeKeeperBanishRange)
-            keepers.watchTimeKeepers();
+        banishSteps.every(BanishStep.check, 500.msecs);
     }
 
     private void arm(ref CreatureContext me)

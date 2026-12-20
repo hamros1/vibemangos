@@ -1,12 +1,152 @@
-/// The 2.4.3 Black Morass on its imported world and native client spells.
+/// Black Morass on the expansions' imported worlds and native client spells.
 module dmangos.world.tests.realscripts_blackmorass;
 
-version (unittest):
-version (ClientTbc):
+import dmangos.clientversion : byVersion;
 
-unittest
+version (unittest):
+
+version (ClientWotlk)
+{
+    import core.time : msecs, seconds;
+    import std.math : sqrt;
+    import dmangos.protocol.opcodes : Opcode;
+    import dmangos.world.character.quests : QuestState;
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.tests.realspelltests : haveRealData;
+    import dmangos.world.tests.realscriptkit_raids : Scene, classWarrior, spawnOf;
+
+    private enum uint morass = 269, medivh = 15_608, enforcer = 17_023, aeonus = 17_881, timeRift = 17_838,
+        portalCrystal = 18_553, portalDummy = 18_625, portalGate = 185_103, eventShown = 2541, shieldState = 2540, riftState = 2784,
+        opening = 10_297, mastersTouch = 9836, trigger = 4288;
+
+    private uint worldState(Scene raid, uint id)
+    {
+        foreach (state; raid.w.context.dungeons.worldStatesOfCopy(raid.instance))
+            if (state[0] == id)
+                return state[1];
+        return 0;
+    }
+
+    private void startWrathRifts(Scene raid, Position at)
+    {
+        raid.clear(at, 95, [medivh, portalDummy]);
+        const updates = raid.opcodes.get(Opcode.SMSG_UPDATE_WORLD_STATE, 0);
+        raid.enterTrigger(trigger);
+        assert(worldState(raid, eventShown) == 1 && worldState(raid, shieldState) == 100);
+        assert(raid.opcodes.get(Opcode.SMSG_UPDATE_WORLD_STATE, 0) > updates);
+    }
+
+    private Creature currentKeeper(Scene raid)
+    {
+        foreach (entry; [17_839, 21_140, 21_104, 21_148, 17_879, 17_880, aeonus, 21_697, 21_698])
+            if (auto keeper = raid.find(entry))
+                return keeper;
+        return null;
+    }
+
+    private Creature openWrathRift(Scene raid, uint wave, uint entry = 0)
+    {
+        assert(raid.runUntil(() => currentKeeper(raid) !is null, 130.seconds, 500.msecs), raid.seen());
+        assert(worldState(raid, riftState) == wave, "the client must see each of the eighteen rifts");
+        auto keeper = currentKeeper(raid);
+        assert(entry == 0 || keeper.spawn.entry == entry, raid.seen());
+        return keeper;
+    }
+
+    /// Keep the group in sight without standing between the corrupting creatures and Medivh.
+    private void watchFromBehindMedivh(Scene raid, Position at, Position from)
+    {
+        const dx = at.x - from.x, dy = at.y - from.y;
+        const away = 45 / sqrt(dx * dx + dy * dy);
+        foreach (i; 0 .. raid.heroes.length)
+            raid.placeHero(i, Position(at.x + dx * away, at.y + dy * away + i, at.z));
+    }
+
+    private void checkWrathMorass(bool heroic)
+    {
+        const at = spawnOf(morass, medivh);
+        auto raid = new Scene(morass, at, [classWarrior, classWarrior], 70, seed: 1, withTerrain: true,
+            cluster: true, dungeonDifficulty: cast(ubyte) heroic);
+        assert(raid.map.heroic == heroic);
+        startWrathRifts(raid, at);
+        if (heroic)
+        {
+            foreach (wave; 1u .. 13)
+                raid.kill(openWrathRift(raid, wave, wave == 6 ? 17_879 : wave == 12 ? 17_880 : 0));
+            raid.run(200.msecs);
+            assert(raid.completedEncounters == 3);
+        }
+        else
+        {
+            auto first = openWrathRift(raid, 1);
+            watchFromBehindMedivh(raid, at, first.position);
+            assert(raid.runUntil(() => worldState(raid, shieldState) < 100, 80.seconds), "a rift's adds drain the shield");
+            assert(raid.runUntil(() => !worldState(raid, eventShown), 380.seconds, 500.msecs), "the depleted shield ends the attempt");
+            assert(worldState(raid, shieldState) == 0 && !raid.find(medivh));
+            assert(raid.runUntil(() => raid.find(medivh) !is null && !raid.find(timeRift), 35.seconds), "Medivh returns after the loss");
+        }
+        raid.restartAfterCrash();
+        assert(!worldState(raid, eventShown) && !raid.find(timeRift) && !currentKeeper(raid));
+        assert(raid.completedEncounters == (heroic ? 3 : 0));
+        startWrathRifts(raid, at);
+
+        auto group = raid.w.context.groups.newGroup();
+        group.addLeaderInvite(raid.hero().guid, raid.hero().data.name);
+        group.create();
+        group.addMember(raid.hero(1).guid, raid.hero(1).data.name);
+        const dungeon = heroic ? 182 : 171;
+        group.formedForDungeon(raid.w.context.clientData.lfgDungeons.lookup(dungeon).slot, null, null);
+        raid.giveQuest(opening);
+        raid.giveQuest(mastersTouch);
+        foreach (wave; 1u .. 18)
+        {
+            const entry = wave == 6 ? (heroic ? 21_697 : 17_879) : wave == 12 ? (heroic ? 21_698 : 17_880) : 0;
+            raid.kill(openWrathRift(raid, wave, entry));
+        }
+        auto last = openWrathRift(raid, 18, aeonus);
+        assert(raid.completedEncounters == 3 && !(group.dungeonFlags & 2));
+        if (!heroic)
+        {
+            assert(raid.all(portalCrystal).length == 3, raid.seen());
+            watchFromBehindMedivh(raid, at, last.position);
+            assert(raid.runUntil(() => raid.cast_(37_853) && raid.cast_(32_589), 65.seconds), raid.seen());
+        }
+        raid.kill(last);
+        assert(raid.runUntil(() => raid.questState(opening) == QuestState.complete && (group.dungeonFlags & 2), 3.seconds));
+        assert(raid.questState(mastersTouch) == QuestState.complete && raid.completedEncounters == 7);
+        assert(raid.runUntil(() => !worldState(raid, eventShown) && !raid.find(timeRift), 3.seconds), "the event ends and closes its rifts");
+
+        if (!heroic)
+        {
+            assert(raid.runUntil(() => raid.objects(portalGate).length != 0, 12.seconds));
+            assert(raid.runUntil(() => raid.all(enforcer).length == 24, 28.seconds));
+        }
+        raid.restartAfterCrash();
+        assert(raid.completedEncounters == 7 && raid.objects(portalGate).length == 1);
+        assert(raid.the(medivh).values.npcFlags & 2);
+        // Scene creates fresh characters when reconnecting. Check the rows used by a real login.
+        const saved = raid.hero().lowGuid in raid.w.db.questRows;
+        assert(saved !is null && opening in *saved && mastersTouch in *saved
+            && (*saved)[opening].status == QuestState.complete && (*saved)[mastersTouch].status == QuestState.complete,
+            "both quests save their credit at the encounter checkpoint");
+        raid.enterTrigger(trigger);
+        raid.run(30.seconds, 500.msecs);
+        assert(!worldState(raid, eventShown) && !raid.find(timeRift) && !raid.find(enforcer));
+    }
+
+    unittest
+    {
+        if (haveRealData())
+            foreach (heroic; [false, true])
+                checkWrathMorass(heroic);
+    }
+}
+
+static if (byVersion!(0, 1, 1)) unittest
 {
     import core.time : seconds;
+    import std.format : format;
     import std.typecons : No;
     import dmangos.protocol.spell : SpellTargets, TargetFlags;
     import dmangos.scripting.api : Reaction;
@@ -29,24 +169,33 @@ unittest
         targets.dest = [at.x + 3, at.y, at.z];
         assert(s.useCarriedItem(beacon, targets) == 0, "the Chrono-beacon is usable in the Black Morass");
         assert(s.runUntil(() => s.find(timeKeeper) !is null, 3.seconds), s.seen());
-        const keeper = s.the(timeKeeper).guid;
+        auto helper = s.the(timeKeeper);
+        const keeper = helper.guid;
         assert(!player.state.inventory.count(beacon), "the single use consumes the beacon");
 
-        auto boss = s.summon(bossEntry, Position(at.x + 33, at.y, at.z));
+        helper.ai.hostReactState(Reaction.passive);
+        const far = helper.position;
+        auto boss = s.summon(bossEntry, Position(far.x + 30, far.y, far.z));
         boss.ai.hostReactState(Reaction.passive);
         const bossGuid = boss.guid;
         s.run(2.seconds);
         assert(s.map.creatureAt(keeper) !is null && !s.cast_(banish, bossGuid), "outside the 20-yard banish range");
         s.map.removeObject(bossGuid);
 
-        auto nearby = s.summon(bossEntry, Position(at.x + 9, at.y, at.z));
-        assert(s.runUntil(() => s.cast_(banish, nearby.guid) && s.said(cast(int) line), 4.seconds), s.seen());
+        const near = helper.position;
+        s.placeHero(0, near);
+        auto nearby = s.summon(bossEntry, Position(near.x + 6, near.y, near.z));
+        assert(nearby.ai.scripted, format!"boss %s must have its Black Morass script"(bossEntry));
+        assert(nearby.ai.hostCreatureNearby(timeKeeper, 20), "the keeper is within the boss's banish range");
+        assert(s.runUntil(() => s.cast_(banish, nearby.guid) && s.said(cast(int) line), 4.seconds),
+            format!"boss %s (%s), keeper alive %s, distance squared %s: %s"(bossEntry, nearby.ai.inspectScript(), helper.alive,
+                nearby.position.distanceSq(helper.position), s.seen()));
         assert(s.runUntil(() => s.map.creatureAt(keeper) is null, 4.seconds), "Banish Helper takes away the Time Keeper");
         assert(nearby.alive && player.state.alive, "the spell leaves boss and player in the fight");
     }
 }
 
-unittest
+version (ClientTbc) unittest
 {
     import core.time : msecs, seconds;
     import std.format : format;

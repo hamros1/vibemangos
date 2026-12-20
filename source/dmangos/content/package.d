@@ -345,7 +345,8 @@ static import dmangos.content.wareffort; // the war effort
 
 /// Older instances served on Wrath's client and world data.
 version (ClientWotlk) private alias wrathLegacyInstances = AliasSeq!(dmangos.content.auchenai, dmangos.content.bloodfurnace,
-    dmangos.content.ramparts, dmangos.content.slavepens, dmangos.content.karazhan, dmangos.content.karazhanopera,
+    dmangos.content.ramparts, dmangos.content.slavepens, dmangos.content.blackmorass, dmangos.content.karazhan,
+    dmangos.content.karazhanopera,
     dmangos.content.karazhanlibrary, dmangos.content.karazhantop, dmangos.content.karazhanterrace,
     dmangos.content.karazhannetherspite, dmangos.content.karazhanchess);
 else private alias wrathLegacyInstances = AliasSeq!();
