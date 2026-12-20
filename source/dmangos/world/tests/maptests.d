@@ -623,17 +623,17 @@ unittest
         assert(map.seesObject(1, normal.guid), "2.4.3's phase shows its spawns and hides nothing of the world");
     assert(map.seesObject(1, summoned.guid), "a summon is not the world database's: still seen");
     static if (isWotlk)
-        assert(map.seesObject(1, bob.player.guid) && map.seesObject(2, alice.player.guid), "they share phase 2");
+        assert(map.knownTo(1).canFind(bob.player.guid) && map.knownTo(2).canFind(alice.player.guid), "they share phase 2");
     bob.player.phaseMask = 1;
     map.refreshVisibility(bob);
     static if (isWotlk)
-        assert(!map.seesObject(1, bob.player.guid) && !map.seesObject(2, alice.player.guid), "no phase shared");
+        assert(!map.knownTo(1).canFind(bob.player.guid) && !map.knownTo(2).canFind(alice.player.guid), "no phase shared");
     alice.player.phaseMask = 1;
     map.refreshVisibility(alice);
     assert(!map.seesObject(1, object.guid), "and gone when she leaves it");
     assert(map.seesObject(1, normal.guid), "the normal world's again");
     static if (isWotlk)
-        assert(map.seesObject(1, bob.player.guid) && map.seesObject(2, alice.player.guid), "seen again");
+        assert(map.knownTo(1).canFind(bob.player.guid) && map.knownTo(2).canFind(alice.player.guid), "seen again");
 }
 
 /// Quest eligibility is evaluated on the player's node, including before a carried-over spawn arrives.

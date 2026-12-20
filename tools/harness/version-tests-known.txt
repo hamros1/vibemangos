@@ -118,7 +118,6 @@ ClientWotlk dmangos.world.tests.contexttests
 ClientWotlk dmangos.world.tests.inventorytests
 ClientWotlk dmangos.world.tests.itemtests
 ClientWotlk dmangos.world.tests.loottests
-ClientWotlk dmangos.world.tests.maptests
 ClientWotlk dmangos.world.tests.pettests
 ClientWotlk dmangos.world.tests.scripttargettests
 ClientWotlk dmangos.world.tests.scripttests
