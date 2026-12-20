@@ -27,6 +27,47 @@ import dmangos.world.tests.realscriptkit_raids : realData;
 import dmangos.world.tests.realspelltests : haveRealData;
 import dmangos.world.data.worlddata : WorldData;
 
+/// Shadoweaver's gossip lends the staff, whose commands are obeyed only for the player Raze follows.
+unittest
+{
+    import dmangos.clientversion : byVersion;
+    import dmangos.protocol.opcodes : Opcode;
+    import dmangos.protocol.packet : ClientGuid;
+    import dmangos.scripting.api : EscortFaction, Faction, Reaction;
+    import dmangos.world.creatures.creature : TempSpawnType;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+
+    if (!byVersion!(true, false, false) || !haveRealData())
+        return;
+    enum uint raze = 8441, poacher = 8442, staff = 10_464, command = 12_347, quest = 3379;
+    const home = Position(-7217.31f, -1234.03f, 254.96f);
+    auto s = new Scene(0, home, [classWarrior, classWarrior], 60);
+    auto guard = s.the(raze);
+    s.gossip(guard, [0]);
+    assert(!s.hero.inventory.count(staff) && guard.values.factionTemplate == Faction.friendly);
+
+    s.giveQuest(quest);
+    s.gossip(guard, [0]);
+    assert(s.hero.inventory.count(staff) == 1 && guard.values.factionTemplate == EscortFaction.neutralNeutralActive);
+    s.placeHero(0, Position(home.x + 14, home.y, home.z));
+    assert(s.runUntil(() => Scene.distance(guard.position, s.hero.position) < 6, 8.seconds), "Raze follows");
+
+    const at = Position(s.hero.position.x + 8, s.hero.position.y, s.hero.position.z);
+    auto mob = s.w.context.summonCreature(s.map, poacher, at, TempSpawnType.manual, 0, 0);
+    assert(mob !is null);
+    mob.ai.hostReactState(Reaction.defensive);
+    s.castTriggered(1, command, mob.guid);
+    assert(!guard.ai.inCombat, "Raze takes no orders from another player");
+    s.heroes[0].write(Opcode.CMSG_SET_SELECTION, ClientGuid(mob.guid));
+    const result = s.useCarriedItem(staff, SpellTargets(TargetFlags.unit, mob.guid));
+    assert(s.runUntil(() => guard.ai.currentVictim == mob.guid, 3.seconds),
+        format!"the owner can send Raze after the selected poacher (cast result %s)\n%s"(result, s.seen()));
+    s.heroes[0].write(Opcode.CMSG_QUESTLOG_REMOVE_QUEST, [ubyte(0)]);
+    s.run(2.seconds);
+    assert(!guard.ai.inCombat && guard.values.factionTemplate == Faction.friendly);
+    assert(s.questState(quest) == QuestState.none);
+}
+
 /// An escort quest a script runs: the script's name, its creature, the quest that starts it.
 struct EscortCase
 {

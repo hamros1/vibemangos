@@ -1,9 +1,10 @@
 /**
  * Searing Gorge: Dorius Stonetender, lying wounded until the player on "Suntara Stones" (3367) helps
- * him to the Cauldron and on; a Dark Iron Marksman shoots him at the end.
+ * him to the Cauldron and on; a Dark Iron Marksman shoots him at the end. Raze can help with Shadoweaver.
  */
 module dmangos.content.searinggorge;
 
+import core.time : minutes;
 import dmangos.scripting;
 
 /**
@@ -89,6 +90,114 @@ struct DoriusStonetender
     void on(ref CreatureContext me, const ref Died e)
     {
         escort.fail(me);
+    }
+}
+
+private enum uint shadoweaver = 3379, raze = 8441, poacher = 8442;
+private enum float razeRange = 80;
+private enum Tag commandRaze = tag!"searinggorge.raze.staff";
+
+/// Nilith's guardian lends a Staff of Command and follows the player who asked, until they leave or finish.
+@creature("npc_raze_shadoweaver")
+struct Raze
+{
+    private enum uint helpMenu = 2306, conjureStaff = 15_539, followText = 5949, leaveText = 4413;
+    private enum Step : ubyte { check, leave }
+    private Schedule!Step steps;
+    private EntityRef leader;
+
+    void on(ref CreatureContext me, const ref GossipSelect e)
+    {
+        if (e.menu != helpMenu || e.option != 0)
+            return;
+        me.closeGossip(e.player);
+        me.consume();
+        if (leader || me.questStatus(e.player, shadoweaver) != QuestProgress.incomplete)
+            return;
+        if (me.castAs(me.self, conjureStaff, e.player, triggered: true) != ActionResult.ok)
+            return;
+
+        leader = e.player;
+        me.npcFlags(0);
+        me.setFaction(EscortFaction.neutralNeutralActive);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
+        me.reactState(Reaction.defensive);
+        me.follow(leader);
+        me.sayText(followText, leader);
+        steps.every(Step.check, 1.seconds);
+        steps.after(Step.leave, 10.minutes);
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id != commandRaze || !leader || e.from != leader
+            || me.questStatus(leader, shadoweaver) != QuestProgress.incomplete)
+            return;
+        EntityRef[16] found;
+        foreach (candidate; found[0 .. me.creaturesNearby(poacher, razeRange, found[])])
+            if (cast(int) candidate.guid == e.value)
+            {
+                me.attack(candidate);
+                return;
+            }
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (!leader)
+            return;
+        if (step == Step.check)
+        {
+            const quest = me.questStatus(leader, shadoweaver);
+            if ((quest == QuestProgress.incomplete || quest == QuestProgress.complete)
+                && me.alive(leader) && me.distanceTo(leader) <= razeRange && inSearingGorge(me.areaId))
+                return;
+        }
+        me.sayText(leaveText, leader);
+        reset();
+        me.follow(EntityRef.init);
+        me.evade();
+        me.sendHome();
+        me.setFaction(0);
+        me.unitFlags(UnitFlag.immuneToNpc, set: true);
+        me.restoreNpcFlags();
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        reset(); // the quest can be done without Raze
+    }
+
+    private void reset()
+    {
+        leader = EntityRef.init;
+        steps.clear();
+    }
+
+    /// AreaTable.dbc, build 5875: Searing Gorge and its subareas. Area 0 means the terrain did not supply an area.
+    private static bool inSearingGorge(uint area)
+    {
+        switch (area)
+        {
+        case 0, 51, 246, 247, 1442, 1443, 1444, 1445, 1446, 1957, 1958, 1959, 2838:
+            return true;
+        default:
+            return false;
+        }
+    }
+}
+
+/// The Staff of Command names the selected poacher. Raze accepts the message only from his current leader.
+@spell("spell_raze_staff_of_command")
+struct RazeStaff
+{
+    void on(ref SpellContext spell, const ref SpellCast e)
+    {
+        if (!e.caster.isPlayer || !e.target.isCreature || e.target.entry != poacher)
+            return;
+        EntityRef[4] found;
+        foreach (helper; found[0 .. spell.creaturesNearby(e.caster, raze, razeRange, found[])])
+            spell.signal(helper, commandRaze, cast(int) e.target.guid);
     }
 }
 
