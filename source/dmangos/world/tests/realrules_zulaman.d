@@ -314,9 +314,10 @@ private void hexLordAndZuljin(WorldData data, ClientData client)
 
 private void checkEnergyStorm(ref Run run, Creature zuljin)
 {
-    import std.algorithm.searching : any;
+    import std.algorithm.searching : any, count;
     import dmangos.bytes : ByteWriter;
     import dmangos.protocol.opcodes : Opcode;
+    import dmangos.protocol.spell : SpellMissInfo;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     enum uint lesserHeal = 2050, smite = 585, bloodrage = 2687, energyStorm = 43_983, zap = 43_137;
@@ -326,6 +327,15 @@ private void checkEnergyStorm(ref Run run, Creature zuljin)
     priest.spellbook.learnInWorld(lesserHeal);
     priest.spellbook.learnInWorld(smite);
     const caster = priest.state.guid;
+    auto vortices = run.mobs(24_136);
+    // Keep the priest clear of the Cyclone knockback while checking completed and cancelled casts.
+    foreach (vortex; vortices)
+        vortex.ai.scriptImmobilized(on: true, combatOnly: false);
+    scope (exit)
+        foreach (vortex; vortices)
+            vortex.ai.scriptImmobilized(on: false, combatOnly: false);
+    run.log.watchedSpell = zap;
+    const incoming = run.log.damageEvents.get(zap, 0);
 
     void startCast(size_t player, uint spell, ulong target)
     {
@@ -339,32 +349,34 @@ private void checkEnergyStorm(ref Run run, Creature zuljin)
     run.move(2, Position(zuljin.position.x + 103, zuljin.position.y, zuljin.position.z));
     run.waitUntil(() => warrior.state.auras.find(energyStorm, zuljin.guid) !is null, 2, "Energy Storm on the raid");
     assert(priest.state.auras.find(energyStorm) is null, "the priest is outside the 99-yard aura");
-    const before = run.log.damageEvents.get(zap, 0);
     startCast(0, bloodrage, warrior.state.guid);
     run.tick();
-    assert(run.sawCast(bloodrage) && run.log.damageEvents.get(zap, 0) == before, "Bloodrage does not draw a zap");
+    assert(run.sawCast(bloodrage) && !run.log.watchedCasts.length, "Bloodrage does not draw a zap");
 
-    run.move(2, Position(122, 696, 45.2, 1.8f)); // face Zul'jin in the middle of the terrace
+    run.move(2, Position(122, 688, 45.2, 1.68f)); // face Zul'jin in the middle of the terrace
     run.waitUntil(() => priest.state.auras.find(energyStorm, zuljin.guid) !is null, 2, "the priest re-enters Energy Storm");
     startCast(2, smite, zuljin.guid);
     ByteWriter cancel;
     cancel.put(smite);
     run.players[2].fromHome(Opcode.CMSG_CANCEL_CAST, cancel.data);
-    assert(run.log.damageEvents.get(zap, 0) == before, "cancelling the cast does not draw a zap");
+    assert(!run.log.watchedCasts.length, "cancelling the cast does not draw a zap");
     foreach (_; 0 .. 16)
         run.tick(); // the interrupted cast's global cooldown
     startCast(2, lesserHeal, warrior.state.guid);
-    assert(run.log.damageEvents.get(zap, 0) == before, "no zap before the heal finishes");
-    run.waitUntil(() => run.log.damageEvents.get(zap, 0) == before + 1, 4, "a completed heal draws a zap");
+    assert(!run.log.watchedCasts.length, "no zap before the heal finishes");
+    run.waitUntil(() => run.sawCast(lesserHeal), 4, "the heal completes away from the vortices");
+    run.waitUntil(() => run.log.watchedCasts.length == 1, 4, "a completed heal draws a zap");
     foreach (_; 0 .. 6)
         run.tick(); // the native proc's 500ms cooldown
     startCast(2, smite, zuljin.guid);
     run.waitUntil(() => run.sawCast(smite), 4, "Smite reaches its cast-finished event");
-    run.waitUntil(() => run.log.damageEvents.get(zap, 0) == before + 2, 4, "a completed attack spell draws a zap");
-    const vortices = run.mobs(24_136);
-    foreach (hit; run.log.damageTargets[zap][before .. $])
-        assert(hit[1] == caster && vortices.any!(vortex => vortex.guid == hit[0]), "only the casting priest is zapped by a vortex");
-    foreach (hit; run.log.spellDamage[zap][before .. $])
+    run.waitUntil(() => run.log.watchedCasts.length == 2, 4, "a completed attack spell draws a zap");
+    foreach (completed; run.log.watchedCasts)
+        assert(completed.targets.length == 1 && completed.targets[0].guid == caster
+            && vortices.any!(vortex => vortex.guid == completed.caster), "a vortex zaps only the casting priest");
+    const landed = run.log.watchedCasts.count!(completed => completed.targets[0].miss == SpellMissInfo.none);
+    assert(run.log.damageEvents.get(zap, 0) - incoming == landed, "each Zap that lands deals damage");
+    foreach (hit; run.log.spellDamage.get(zap, null)[incoming .. $])
     {
         const expected = hit.critical ? 1_875 : 1_250;
         assert(hit.beforeMitigation == expected,

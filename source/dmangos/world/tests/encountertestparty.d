@@ -26,6 +26,7 @@ import std.conv : to;
 import dmangos.protocol.updatefields;
 import dmangos.world.session : WorldSession;
 import dmangos.protocol.opcodes : Opcode;
+import dmangos.protocol.spell : SpellMissInfo, TargetResult;
 
 private class CombatLog : BlackHole!PlayerRelay
 {
@@ -35,8 +36,16 @@ private class CombatLog : BlackHole!PlayerRelay
         bool critical;
     }
 
+    struct WatchedCast
+    {
+        ulong caster;
+        TargetResult[] targets;
+    }
+
     ulong[2][][uint] damageTargets;
     SpellDamage[][uint] spellDamage;
+    uint watchedSpell;
+    WatchedCast[] watchedCasts;
     ulong[2][][uint] healTargets;
     uint[uint] damageEvents, casts;
     const(ubyte)[][] chat; /// the chat packets the first player received
@@ -52,10 +61,28 @@ private class CombatLog : BlackHole!PlayerRelay
         if (opcode == Opcode.SMSG_SPELL_GO)
         {
             r.readPackedGuid();
-            r.readPackedGuid();
+            const caster = r.readPackedGuid();
             static if (byVersion!(0, 0, 1))
                 r.read!ubyte(); // the cast's number precedes its spell ID on build 12340
-            ++casts[r.read!uint];
+            const spell = r.read!uint;
+            ++casts[spell];
+            if (spell == watchedSpell)
+            {
+                r.skip(byVersion!(2, 6, 8)); // cast flags and, since 2.4.3, the timestamp
+                WatchedCast completed;
+                completed.caster = caster;
+                foreach (_; 0 .. r.read!ubyte())
+                    completed.targets ~= TargetResult(r.read!ulong(), SpellMissInfo.none);
+                foreach (_; 0 .. r.read!ubyte())
+                {
+                    const target = r.read!ulong();
+                    const miss = cast(SpellMissInfo) r.read!ubyte();
+                    completed.targets ~= TargetResult(target, miss);
+                    if (miss == SpellMissInfo.reflect)
+                        r.skip(1);
+                }
+                watchedCasts ~= completed;
+            }
             return;
         }
         if (opcode == Opcode.SMSG_SPELLHEALLOG)
