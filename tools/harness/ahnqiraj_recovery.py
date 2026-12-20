@@ -239,7 +239,8 @@ def twins(fixture):
     assert seen(logs, VEKNILASH) == {veknilash} and seen(logs, VEKLOR) == {veklor}, "another emperor"
     assert door_state(logs[0], DOOR_IN) == 1, "the door in open after the crash, in their fight"
     assert raid.native_fights((veknilash, veklor)) == 0, "the encounter's own checkpoint owns the emperors"
-    raid.stage([[], [f"killpack:{VEKNILASH}"], []])
+    # Vek'nilash can run to another raider while the three clients finish reloading.
+    raid.stage([[f"killpack:any:{VEKNILASH}"] for _ in raid.clients])
     wait_for("both emperors slain", lambda: all(any(slain(log, entry, spawn) for log in since())
                                                 for entry, spawn in ((VEKNILASH, veknilash), (VEKLOR, veklor))), 10)
     wait_for("the doors in and out open", lambda: door_state(since()[0], DOOR_IN) == 0
