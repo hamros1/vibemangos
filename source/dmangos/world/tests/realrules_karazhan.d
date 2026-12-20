@@ -388,7 +388,11 @@ private void netherspite(WorldData data, ClientData client)
     party.waitUntil(() => party.sawCast(38542) && party.heard(19877), 50, "banished after a minute");
     party.tick();
     assert(party.mobs(17369).length == 0, "the portals gone");
-    party.waitUntil(() => party.sawCast(38523), 8, "Netherbreath while banished");
+    // The portals are gone. Keep each possible target close for the delayed 2.5-second cast.
+    const banished = boss.ai.hostLocation();
+    foreach (i; 0 .. party.players.length)
+        party.move(i, Position(banished.x + 8, banished.y + i * 2, banished.z));
+    party.waitUntil(() => party.sawCast(38523), 15, "Netherbreath while banished");
     party.waitUntil(() => party.heard(19880) && party.mobs(17369).length == 1, 30, "back to the portals");
     party.hit(boss, boss.values.health);
     party.tick();
