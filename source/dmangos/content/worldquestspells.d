@@ -18,6 +18,19 @@ EntityRef playerBehind(ref SpellContext spell, EntityRef who)
     return master.isPlayer ? master : EntityRef.init;
 }
 
+/// Testing the Antidote: the targeted Hulking Helboar becomes Dreadtusk, whose death gives quest credit.
+@spell("spell_administer_antidote") @tbcSpellIds(34_665)
+struct AdministerAntidote
+{
+    private enum uint helboar = 16_880, dreadtusk = 16_992;
+
+    void on(ref SpellContext spell, const ref EffectHit e)
+    {
+        if (e.effect == 0 && e.target.entry == helboar)
+            spell.changeEntry(e.target, dreadtusk);
+    }
+}
+
 /// The Cove Cannon in Theramore's harbour: its blast burns the gunner's mark.
 @spell("spell_wrath_cove_cannon") @tbcSpellIds(42_578)
 struct CoveCannon

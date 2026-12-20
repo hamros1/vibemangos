@@ -1,6 +1,6 @@
 /**
  * 2.4.3's spell scripts that the world DB binds (`spell_script`) and no other script served, the first part of the
- * audit of those names: Outland's quest spells (the Helboar's antidote, the Elemental Power Extractor, the Exorcism
+ * audit of those names: Outland's quest spells (the Elemental Power Extractor, the Exorcism
  * Feather, the Charm Ravager, the Dragonmaw Illusion, the Area 52 Transporter, the falconers' Call of the Falcon, the
  * Demon Broiled Surprise), creatures' spells of its dungeons and raids (Allergies, the Auchenai's possession, the
  * Arcane Anomaly's Blink,
@@ -22,19 +22,6 @@
 module dmangos.content.tbcspellsa;
 
 import dmangos.scripting;
-
-/// Administer Antidote (34665) at a Hulking Helboar (16880): it becomes Dreadtusk (16992), the beast the poison hid.
-@spell("spell_administer_antidote")
-struct AdministerAntidote
-{
-    enum uint helboar = 16_880, dreadtusk = 16_992;
-
-    void on(ref SpellContext it, const ref EffectHit e)
-    {
-        if (e.effect == 0 && e.target.entry == helboar)
-            it.changeEntry(e.target, dreadtusk);
-    }
-}
 
 /**
  * Allergies (31427, the Underbog's and the Botanica's Bog Giants and others): its bearer sneezes now and then
