@@ -712,7 +712,7 @@ unittest
         grethok = 12557, razorgoreEntry = 12435, egg = 177807, legionnaire = 12416, mage = 12420, dragonspawn = 12422,
         gateIn = 176964, gateOut = 176965,
     }
-    auto s = new Scene(469, Position(-7612, -1024, 413), [classWarrior, classMage, classPriest], cluster: true);
+    auto s = new Scene(469, Position(-7612, -1024, 413), [classWarrior, classMage, classPriest], seed: 1, cluster: true);
     s.run(1.seconds);
     auto razorgore = s.the(razorgoreEntry);
     assert(s.doorOpen(gateIn) && !s.doorOpen(gateOut), "the gates before the fight");
@@ -753,6 +753,11 @@ unittest
     size_t controller;
     foreach (eggIndex, e; eggs)
     {
+        // The third raider tanks the defenders while the two controllers work the eggs.
+        foreach (entry; [legionnaire, mage, dragonspawn])
+            foreach (defender; s.all(entry))
+                if (defender.ai.hostVictim().guid != s.hero(2).guid)
+                    defender.ai.addThreat(s.heroUnit(2), 1_000_000);
         for (size_t attempt; s.map.findObject(e.guid) !is null && attempt < 3; ++attempt)
         {
             if (s.heroes[controller].session.character.pets.charmed !is razorgore)
@@ -762,7 +767,8 @@ unittest
                 s.moveHero(controller, orb.position);
                 s.heroes[controller].write(Opcode.CMSG_GAMEOBJ_USE, ClientGuid(orb.guid));
                 assert(s.heroes[controller].session.character.pets.charmed is razorgore,
-                    format!"the orb did not grant possession, raid state %s"(s.ask(0)));
+                    format!"the orb did not grant possession for egg %s, Razorgore health %s, raid state %s"(
+                        eggIndex, razorgore.values.health, s.ask(0)));
                 assert(s.hero(controller).auras.find(23958) !is null && razorgore.petData.knows(19873));
             }
             const at = e.position;
