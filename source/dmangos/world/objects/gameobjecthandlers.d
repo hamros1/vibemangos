@@ -110,7 +110,6 @@ final class ObjectUse
 
     import dmangos.world.spells.auras : AuraInterrupt;
     import dmangos.protocol.unit : ServerStandStateUpdate;
-    import dmangos.protocol.login : ServerTriggerCinematic;
     import dmangos.world.character.questhandlers : QuestGiver;
     import dmangos.world.creatures.npchandlers : GossipItem;
 
@@ -153,6 +152,7 @@ final class ObjectUse
     private PlayerDirectory players;
     private ScriptWorld scripting;
     private ScriptRuntime scripts;
+    private void delegate(uint) triggerCinematic;
 
     ///
     this(Character me,
@@ -162,7 +162,8 @@ final class ObjectUse
          IdSource ids,
          PlayerDirectory players,
          ScriptWorld scripting,
-         ScriptRuntime scripts)
+         ScriptRuntime scripts,
+         void delegate(uint) triggerCinematic)
     {
         this.me = me;
         this.cluster = cluster;
@@ -172,6 +173,7 @@ final class ObjectUse
         this.players = players;
         this.scripting = scripting;
         this.scripts = scripts;
+        this.triggerCinematic = triggerCinematic;
     }
 
     import dmangos.world.spells.ids;
@@ -502,9 +504,7 @@ final class ObjectUse
         }
         case GameObjectType.camera:
             if (const cinematic = go.template_.camera.cinematic)
-            {
-                me.deliver(packet(ServerTriggerCinematic(cinematic)));
-            }
+                triggerCinematic(cinematic);
             return;
         default:
             return;

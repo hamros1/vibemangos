@@ -5,10 +5,11 @@ The extractor takes the client directory containing `Data/` and a separate outpu
 Existing CMaNGOS-format files can also be used.
 
 ```sh
-./bin/extractor -i "/path/to/WoW 1.12.1" -o /path/to/data   # writes data/dbc/*.dbc and data/maps/*.map
+./bin/extractor -i "/path/to/WoW 1.12.1" -o /path/to/data   # writes DBC files, terrain and camera tracks
 ./bin/extractor -i "/path/to/WoW 1.12.1" -o /path/to/data -e 1   # maps only (-e 2: DBC files only)
 ./bin/extractor -i "/path/to/WoW 1.12.1" -o /path/to/data -e 4   # vmaps: buildings and doodads
 ./bin/extractor -o /path/to/data -e 8   # movement maps, from maps/ and vmaps/ (--map ID for one map)
+./bin/extractor -i "/path/to/WoW 1.12.1" -o /path/to/data -e 16  # camera tracks only
 ```
 
 What it does:

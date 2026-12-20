@@ -269,6 +269,7 @@ private:
      */
     package(dmangos.world) void leaveMap(Leaving how)
     {
+        stopCinematic();
         crowdControl.releaseNpcCharm();
         dismissFromVehicle(this); // 3.3.5a: out of its vehicle
         clearMountedPassengers(this);
@@ -528,6 +529,7 @@ private:
             return false;
         if (context.databaseStalled)
             return false;
+        stopCinematic();
         if (auto owner = riddenMount(this))
             leaveMount(this, owner, No.asked);
         clearMountedPassengers(this);
@@ -876,7 +878,6 @@ private:
             return completeLogout();
         if (transferring)
             return;
-        const config = env.settings;
 
         if (pendingArrival != ArrivalAction.init)
             performArrivalAction(pendingArrival);
@@ -887,6 +888,8 @@ private:
         }
         if (state is null)
             return;
+        const config = env.settings;
+        tickCinematic();
         gmSession.checkpointGmSession(full: false); // a toggle just set (by the GM or on the GM) is in the gateway's checkpoint
         movement.updatePlatformPassenger();
         if (state is null)
@@ -927,7 +930,6 @@ private:
             const ms = cast(uint) regenTimer.takeAll().total!"msecs";
             if (auto group = groups.of(state.guid))
                 group.updateFramesOutOfRange(this);
-            // Only the living regenerate.
             if (state.deathState == DeathState.alive && state.regenerate(ms, config.rateHealth, config.rateMana, config.rateRageLoss, config.rateEnergy,
                     melee.inCombat))
             {

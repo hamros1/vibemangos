@@ -6,7 +6,7 @@
  * ---
  *
  * Reads the client's MPQ archives from `CLIENT/Data` (1.12's, or 2.4.3's with its locale's) and writes the
- * DBC files to `OUTPUT/dbc` and the terrain to `OUTPUT/maps`, and on
+ * DBC files to `OUTPUT/dbc`, cinematic tracks to `OUTPUT/camera-positions.bin`, and the terrain to `OUTPUT/maps`, and on
  * request the buildings to `OUTPUT/vmaps` (the raw extraction stays in
  * `OUTPUT/Buildings`) and movement maps to `OUTPUT/mmaps`. Point the world
  * server's `data_dir` at `OUTPUT`.
@@ -25,7 +25,7 @@ import dmangos.log;
 
 private enum usage = "dmangos client data extractor
 
-Extracts the DBC files and the terrain of a 1.12 client (or the DBC files of a 2.4.3 one) into OUTPUT/dbc and OUTPUT/maps,
+Extracts DBC files, terrain and cinematic tracks into OUTPUT/dbc, OUTPUT/maps and OUTPUT/camera-positions.bin,
 with -e 4 its buildings into OUTPUT/vmaps (by way of OUTPUT/Buildings), and with -e 8 movement
 maps into OUTPUT/mmaps (from OUTPUT/maps and OUTPUT/vmaps), for the world server's data_dir.
 
@@ -40,18 +40,19 @@ enum Extract : uint
     dbc = 2,
     vmaps = 4,
     mmaps = 8,
+    cameras = 16,
 }
 
 int main(string[] args)
 {
     string input = ".", output = ".";
-    uint extract = Extract.maps | Extract.dbc;
+    uint extract = Extract.maps | Extract.dbc | Extract.cameras;
     uint[] mapIds;
     GetoptResult options;
     try
         options = getopt(args, "input|i", "Client directory, the one containing Data/ (default: .)", &input,
             "output|o", "Output directory; dbc/ and maps/ are created in it (default: .)", &output,
-            "extract|e", "What to extract, added up: 1 maps, 2 DBC files, 4 vmaps, 8 movement maps (default: 3)",
+            "extract|e", "What to extract: 1 maps, 2 DBC files, 4 vmaps, 8 movement maps, 16 cinematic tracks (default: 19)",
                 &extract,
             "map", "With -e 8: build only this map's movement maps (repeat for more)", &mapIds);
     catch (GetOptException e)
@@ -85,6 +86,19 @@ int main(string[] args)
             writefln("Extracted %s DBC files to %s/dbc", report.extracted, output);
             foreach (archive, count; report.perArchive)
                 writefln("  %4s from %s", count, archive);
+        }
+        if (extract & Extract.cameras)
+        {
+            import std.file : mkdirRecurse, write;
+            import std.path : buildPath;
+            import dmangos.protocol.cinematicpositions : cinematicPositionsFile;
+            import dmangos.extractor.cameras : extractCameraPositions;
+
+            const data = extractCameraPositions(archives);
+            mkdirRecurse(output);
+            const path = buildPath(output, cinematicPositionsFile);
+            write(path, data.encode());
+            writefln("Extracted %s cinematic sequences to %s", data.sequences.length, path);
         }
         if (extract & Extract.maps)
         {

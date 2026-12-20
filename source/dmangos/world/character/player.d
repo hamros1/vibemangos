@@ -9,8 +9,7 @@
  * from the packets sent before the player enters the map, which
  * `Character` sends.
  *
- * Not loaded yet: auras, quests, reputation, guild membership, pets and
- * corpses. A dead character (health 0) is loaded alive with full health.
+ * Auras, quests, reputation, guild membership, pets and corpses are loaded separately.
  */
 module dmangos.world.character.player;
 
@@ -299,6 +298,7 @@ final class PlayerState : InventoryOwner
     Inventory inventory;
     MovementInfo movement;
     package(dmangos.world) Vehicle mountSeats; /// Passenger seats while this player is mounted. Rebuilt from the aura.
+    Position cinematicEye = Position(float.nan); /// temporary viewpoint during an in-world cinematic
     PlayerStats stats;
     MeleeChances chances;                /// own melee chances (`meleeChances`), for the combat rolls
     DamageMods damageMods;               /// what its auras do to damage it deals and takes (`computeDerived`)

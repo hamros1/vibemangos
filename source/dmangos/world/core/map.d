@@ -663,10 +663,12 @@ final class Map : MotionWorld
     {
         const guid = who.state.guid;
         at(slot).visibilityAt = who.state.position;
-        const eye = eyeOf(who, far);
+        const cinematic = who.state.cinematicEye.isFinite;
+        far = cinematic;
+        const eye = cinematic ? who.state.cinematicEye : eyeOf(who, far);
         at(slot).farSeeing = far;
         at(slot).eye = eye;
-        if (far)
+        if (far && !cinematic)
         {
             const target = who.state.values.get!PLAYER_FARSIGHT;
             if (slotFor(target) != uint.max)

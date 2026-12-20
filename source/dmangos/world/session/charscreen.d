@@ -648,7 +648,7 @@ mixin template CharacterLogin()
             state.data.cinematic = 1;
             const sequence = env.clientData.introCinematic(c.race, c.classId);
             if (sequence && !allowsStaff("staff.game_master"))
-                send(ServerTriggerCinematic(sequence));
+                triggerCinematic(sequence);
         }
 
         // The map's ships and zeppelins first, then into the map: the client creates its items and itself, and

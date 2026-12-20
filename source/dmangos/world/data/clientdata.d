@@ -20,6 +20,7 @@ import dmangos.dbc;
 import dmangos.log;
 import dmangos.clientversion : byVersion, ClientVersion, clientVersion, isTbc, isWotlk;
 import dmangos.rules : rules;
+import dmangos.protocol.cinematicpositions : CinematicPositions;
 
 /// Bitmask of the playable races and classes (`rules.playableRaces`, `rules.playableClasses`).
 enum uint playableRaceMask = rules.playableRaces, playableClassMask = rules.playableClasses;
@@ -1270,6 +1271,7 @@ bool isArenaMap(const ClientData client, uint map)
 
 final class ClientData
 {
+    CinematicPositions cinematicPositions;
     @DbcFile("CharSections") DbcStore!(CharSectionsEntry, charSectionsFormat) charSections;
     @DbcFile("CharacterFacialHairStyles") DbcStore!(CharacterFacialHairStylesEntry, characterFacialHairStylesFormat) facialHairStyles;
     @DbcFile("ChrClasses") DbcStore!(ChrClassesEntry, chrClassesFormat) classes;
@@ -1472,12 +1474,16 @@ final class ClientData
 
     static ClientData load(string dataDir)
     {
-        import std.file : exists;
+        import std.file : exists, read;
         import std.traits : getUDAs;
+        import dmangos.protocol.cinematicpositions : cinematicPositionsFile;
 
         auto data = new ClientData;
         const dir = buildPath(dataDir, "dbc");
         data.directory = dir;
+        const cameraPath = buildPath(dataDir, cinematicPositionsFile);
+        if (exists(cameraPath))
+            data.cinematicPositions = CinematicPositions.parse(cast(const(ubyte)[]) read(cameraPath));
         // Each store, from the file its `DbcFile` names.
         static foreach (i, field; data.tupleof)
             static if (isDbcStore!(typeof(field)))

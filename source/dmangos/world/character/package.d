@@ -37,6 +37,7 @@ import dmangos.log;
 import dmangos.net.dispatch : DispatchResult, PacketDispatch, partsIf;
 import dmangos.world.social.channelhandlers : Channels;
 import dmangos.world.session.charscreen : CharacterLogin;
+import dmangos.world.session.cinematic : CinematicHandlers;
 import dmangos.world.gm.commands : Commands;
 import dmangos.world.gm.actions : GmActions;
 import dmangos.world.gm.access : GmAccess, readGmAccess;
@@ -494,7 +495,7 @@ final class Character : OnlinePlayer, PlayerSelf, Looter, BattlegroundParticipan
         effects = new SpellEffects(this, env, fleet, ids, players);
         melee = new Melee(this, context, env, groups, scripting);
         travel = new Travel(this, battlegrounds, cluster, context, dungeons, env, groups, maps);
-        objects = new ObjectUse(this, cluster, context, env, ids, players, scripting, scripts);
+        objects = new ObjectUse(this, cluster, context, env, ids, players, scripting, scripts, &triggerCinematic);
         zonePvp = new ZonePvp(this, env, scripting, services, worldPvp, taxi, gmActions);
         battlefield = new Battlefield(this, battlegrounds, context, dungeons, env, groups, ids, invasionHere, players, services, worldPvp,
             calendar, arenaTeams);
@@ -1610,6 +1611,7 @@ private:
     mixin CharacterLogin;
     mixin SavedRecords;
     mixin InWorldHandlers;
+    mixin CinematicHandlers;
     package(dmangos.world) GmAccess gmAccess;
 
     package(dmangos.world) void refreshGmAccess()
