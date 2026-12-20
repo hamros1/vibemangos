@@ -120,17 +120,24 @@ static if (isWotlk)
 
     private void checkOrbWhisperer(Scene raid, Creature prince, ubyte mode)
     {
+        import dmangos.world.spells : SpellInfo;
         import dmangos.world.spells.auraapplication : applyAura;
         import dmangos.world.spells.caster : Caster;
         import dmangos.world.spells.damage : spellDamage, spellAttrEx2CantCrit, SpellDamage;
-        import dmangos.world.spells.ids : AuraType, ImplicitTarget, SpellEffect;
-        import dmangos.world.spells.spellhandlers : testSpell;
+        import dmangos.world.spells.ids : AuraType, DamageClass, ImplicitTarget, SpellEffect;
 
         const limit = mode & 1 ? 25_000u : 23_000u;
         const criterion = mode & 1 ? 12_969u : 13_033u, holy = 1u;
         auto target = raid.heroUnit(0);
         auto caster = Caster.of(prince, raid.map, raid.w.context);
-        auto spell = testSpell(90_001, SpellEffect.schoolDamage, ImplicitTarget.enemy, cast(int) limit);
+        SpellInfo spell;
+        spell.id = 90_001;
+        spell.effect[0] = SpellEffect.schoolDamage;
+        spell.implicitTargetA[0] = ImplicitTarget.enemy;
+        spell.basePoints[0] = cast(int) limit - 1;
+        spell.baseDice[0] = 1;
+        spell.casting.rangeIndex = 1;
+        spell.casting.dmgClass = DamageClass.magic;
         spell.attributesEx2 |= spellAttrEx2CantCrit;
         spell.casting.school = holy;
         const how = SpellDamage(withBonus: false);
@@ -140,7 +147,14 @@ static if (isWotlk)
         assert(spellDamage(caster, &spell, target, limit + 1, holy,
             SpellDamage(withBonus: false, periodic: true)) == limit + 1);
         assert(raid.achievementCondition(criterion), "periodic damage does not count");
-        auto shield = testSpell(90_002, SpellEffect.applyAura, ImplicitTarget.caster, 2);
+        SpellInfo shield;
+        shield.id = 90_002;
+        shield.effect[0] = SpellEffect.applyAura;
+        shield.implicitTargetA[0] = ImplicitTarget.caster;
+        shield.basePoints[0] = 1;
+        shield.baseDice[0] = 1;
+        shield.casting.rangeIndex = 1;
+        shield.casting.dmgClass = DamageClass.magic;
         shield.casting.durationIndex = 21;
         shield.casting.applyAuraName[0] = AuraType.schoolAbsorb;
         shield.miscValue[0] = 1 << holy;
