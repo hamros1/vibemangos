@@ -136,6 +136,9 @@ interface CharacterStore
      */
     @Queued void claimCharacter(uint guid, uint stream);
 
+    /// The stream whose queued claim has reached the database, or zero when there is no claim yet.
+    @DatabaseRead uint characterWriteStream(uint guid);
+
     /// At start-up: marks every character and account of this realm as offline.
     @Queued void markAllOffline(uint realmId);
 

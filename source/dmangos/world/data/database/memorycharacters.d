@@ -9,6 +9,7 @@ module dmangos.world.data.database.memorycharacters;
 package mixin template MemoryCharacterStore()
 {
     void claimCharacter(uint guid, uint stream) { characterOwners[guid] = stream; }
+    uint characterWriteStream(uint guid) { return characterOwners.get(guid, 0); }
 
     uint characterGuid(string name)
     {

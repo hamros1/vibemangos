@@ -475,8 +475,9 @@ mixin template CharacterLogin()
     {
         const recovered = checkpoints !is null;
         const guid = character.guid;
-        // Played here: claimed before any save of it (`OwnedBy`).
-        env.worldDatabase.claimCharacter(guid, imported!"dmangos.world.core.config".writeStreamOf(env.settings));
+        // Recovery already waited for this node's claim before sending the new map to the client.
+        if (!recovered)
+            env.worldDatabase.claimCharacter(guid, imported!"dmangos.world.core.config".writeStreamOf(env.settings));
         refreshGmAccess();
         state = makePlayer(character, !recovered);
         gmSession.restoreGmSession(checkpoints); // before the player is shown: the GM flag and `.invisible` are seen

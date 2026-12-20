@@ -113,6 +113,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
     private GatewayRecoveryCheckpoints recoveryCheckpoints;
     private MonoTime recoveryReadyBy;      // owner: waiting for the checkpoint and ownership grant
     private MonoTime recoveryReadAt;
+    private bool recoveryClaimPending;
 
     /// The character in the world (docs/DESIGN.md, step 3); null at the character screen.
     package(dmangos.world) Character playing;
@@ -487,7 +488,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
         }
         if (!recovery.guid && !readGatewayCheckpoint(now))
             return false;
-        if (recovery.guid && ownsRecoveryPosition(recovery))
+        if (recovery.guid && ownsRecoveryPosition(recovery) && readyToRestoreGateway(now))
         {
             recoveryReadyBy = MonoTime.init;
             const at = recovery.position;
@@ -495,6 +496,35 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
             send(ServerNewWorld(recovery.map, at.x, at.y, at.z, at.orientation));
         }
         return true;
+    }
+
+    /// Keep the database wait in the recovery poll, before the client acknowledges its replacement map.
+    private bool readyToRestoreGateway(MonoTime now)
+    {
+        import dmangos.mysql : DatabaseException;
+        import dmangos.world.core.config : writeStreamOf;
+
+        if (now < recoveryReadAt)
+            return false;
+        auto database = env.worldDatabase;
+        const stream = writeStreamOf(env.settings);
+        try
+        {
+            if (!recoveryClaimPending)
+            {
+                database.claimCharacter(gatewayCharacter, stream);
+                recoveryClaimPending = true;
+            }
+            if (database.characterWriteStream(gatewayCharacter) == stream)
+                return true;
+            recoveryClaimPending = false;
+        }
+        catch (DatabaseException error)
+        {
+            warning!"%s: waiting for character %s's recovery claim: %s"(remoteAddress, gatewayCharacter, error.msg);
+        }
+        recoveryReadAt = now + 1.seconds;
+        return false;
     }
 
     private bool ownsRecoveryPosition(const ref CharacterData saved)
@@ -515,6 +545,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
         const checkpoints = recoveryCheckpoints;
         recovery = CharacterData.init;
         recoveryCheckpoints = GatewayRecoveryCheckpoints.init;
+        recoveryClaimPending = false;
         info!"%s: '%s' restored for its gateway from its last saved state (map %s at %.1f %.1f)"(remoteAddress,
             saved.name, saved.map, saved.position.x, saved.position.y);
         auto entering = new Character(this, context);
@@ -531,6 +562,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
             recovery = CharacterData.init;
             recoveryCheckpoints = GatewayRecoveryCheckpoints.init;
             recoveryReadyBy = MonoTime.init;
+            recoveryClaimPending = false;
             context.playerRelay.left(homeNode, account.id, false);
             context.playerRelay.remoteDone(account.id);
         }

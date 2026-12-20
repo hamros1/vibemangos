@@ -239,6 +239,13 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
             ~ "ON DUPLICATE KEY UPDATE stream = VALUES(stream)")(guid, stream);
     }
 
+    uint characterWriteStream(uint guid)
+    {
+        static struct StreamRow { uint stream; }
+        const rows = characterDb.select!(StreamRow, "FROM dmangos_character_owner WHERE guid = ?")(guid);
+        return rows.length ? rows[0].stream : 0;
+    }
+
     Nullable!CharacterOwner characterOwner(uint guid) { return statements.owner(guid); }
     bool updateCreaturePoolState(uint realm, uint pool, ulong revision, uint spawn, long due,
         const InstanceCorpseRecord corpse = InstanceCorpseRecord.init)

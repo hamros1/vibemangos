@@ -119,8 +119,8 @@ def exercise(fixture, proxy, loop, world_ports, auth_port):
     creator = client("create", "enum", f"create:{NAME}:1:1", "drop")
     if creator.wait(timeout=25) or "(success)" not in fixture.log("create"):
         raise RuntimeError(fixture.log("create"))
-    wait_for("the new character to be durable",
-             lambda: fixture.query(f"SELECT guid FROM characters WHERE name='{NAME}'", chars), 10)
+    guid = int(wait_for("the new character to be durable",
+                        lambda: fixture.query(f"SELECT guid FROM characters WHERE name='{NAME}'", chars), 10))
     x, y, z = -8901.6, -162.6, 82.0
     fixture.query(f"UPDATE characters SET map=0,position_x={x},position_y={y},position_z={z},money=0 "
                   f"WHERE name='{NAME}'", chars)
@@ -151,6 +151,11 @@ def exercise(fixture, proxy, loop, world_ports, auth_port):
     wait_for("the original worker to acknowledge unsaved progress", lambda: before_chat in player_log(), 12)
     assert "added 0 gold, 1 silver, 0 copper to your backpack" in player_log(), "the unsaved change was rejected"
     assert money() == 1000, "the change meant to be lost was already durable"
+
+    stream_query = f"SELECT stream FROM dmangos_character_owner WHERE guid={guid}"
+    old_stream = fixture.query(stream_query, chars)
+    fixture.query("CREATE TRIGGER delay_recovery_claim BEFORE UPDATE ON dmangos_character_owner FOR EACH ROW "
+                  "SET @recover_claim_delay = IF(NEW.stream <> OLD.stream, SLEEP(1.5), 0)", chars)
 
     # Two voters can remain connected to each other while three can still elect.
     worker = owner if owner != leader else next(node for node in VOTERS if node != leader)
@@ -187,10 +192,16 @@ def exercise(fixture, proxy, loop, world_ports, auth_port):
             return next_term, successor
 
     next_term, successor = wait_for("the gateway to follow the new majority coordinator", takeover, 30)
+    schema = chars.rsplit(";", 1)[-1]
+    transfer = f"[new world] map 0 at {x:.1f} {y:.1f} {z:.1f}; answering"
+    wait_for("the replacement's ownership write to wait in MariaDB", lambda: fixture.query(
+        "SELECT ID FROM information_schema.PROCESSLIST "
+        f"WHERE DB='{schema}' AND STATE='User sleep' AND INFO LIKE 'SET @recover_claim_delay =%'"), 20)
+    assert transfer not in player_log()[client_offset:], "the client moved before the ownership write committed"
     wait_for("the majority to acquire the regions given up by the minority",
              lambda: check_reassignment(logs(), offsets, original_regions), 30)
-    transfer = f"[new world] map 0 at {x:.1f} {y:.1f} {z:.1f}; answering"
     wait_for("the original client to acknowledge the checkpoint transfer", lambda: transfer in player_log()[client_offset:], 20)
+    assert fixture.query(stream_query, chars) != old_stream, "the database still names the former owner"
     assert money() == 1000, "the former owner wrote its unsaved state after the lease expired"
     resume.touch()
     wait_for("the original client to play on the replacement", lambda: "heard: 'after takeover'" in player_log(), 15)
