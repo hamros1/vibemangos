@@ -432,7 +432,7 @@ void countLanded(Map map, const(SpellInfo)* spell, const(TargetResult)[] results
 }
 
 /// What a creature's cast does of what a player's does (the rest of the effects a player's does are its own yet).
-private enum creatureEnemyAreas = byVersion!(false, true, true);
+private enum creatureEnemyAreas = byVersion!(0, 1, 1);
 
 private enum SpellEffect[] creaturesDo = [SpellEffect.none, SpellEffect.schoolDamage,
     SpellEffect.weaponDamageNoschool, SpellEffect.weaponPercentDamage, SpellEffect.weaponDamage,

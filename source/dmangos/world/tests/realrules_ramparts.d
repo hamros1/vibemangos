@@ -3,7 +3,7 @@ module dmangos.world.tests.realrules_ramparts;
 
 import dmangos.clientversion : byVersion;
 
-static if (byVersion!(false, true, true)):
+static if (byVersion!(0, 1, 1)):
 
 import dmangos.world.tests.encountertestparty : Party;
 import dmangos.world.data.clientdata : ClientData;
@@ -66,7 +66,7 @@ private void riderAndDragon(WorldData data, ClientData client, bool heroic)
     party.waitUntil(() => party.hasObject(heroic ? 182533 : 181890), 4, "ground fireball leaves Liquid Fire");
     const chest = heroic ? 185169 : 185168;
     auto first = heroic ? dragon : rider, last = heroic ? rider : dragon;
-    static if (byVersion!(false, false, true))
+    static if (byVersion!(0, 0, 1))
     {
         const dungeon = heroic ? 188 : 136;
         const slot = client.lfgDungeons.lookup(dungeon).slot;
@@ -76,7 +76,7 @@ private void riderAndDragon(WorldData data, ClientData client, bool heroic)
     party.hit(first, first.values.health);
     party.tick();
     assert(!party.hasObject(chest), "one death must not spawn the chest");
-    static if (byVersion!(false, false, true))
+    static if (byVersion!(0, 0, 1))
     {
         assert(!(party.world.dungeons.encountersDone(party.map.instanceId) & 4), "one death must not complete the encounter");
         assert(!(group.dungeonFlags & 2), "one death must not complete the Dungeon Finder run");
@@ -84,7 +84,7 @@ private void riderAndDragon(WorldData data, ClientData client, bool heroic)
     party.hit(last, last.values.health);
     party.waitUntil(() => party.hasObject(chest), 5, "both deaths unlock the difficulty's chest");
     assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 17307) == EncounterState.done);
-    static if (byVersion!(false, false, true))
+    static if (byVersion!(0, 0, 1))
     {
         assert(party.world.dungeons.encountersDone(party.map.instanceId) & 4);
         party.waitUntil(() => (group.dungeonFlags & 2) != 0, 3, "both deaths complete the Dungeon Finder run");

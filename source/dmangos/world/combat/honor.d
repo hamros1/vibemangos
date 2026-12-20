@@ -521,7 +521,7 @@ final class Honor
                 added ~= p.record;
                 p.saved = true;
             }
-        static if (byVersion!(false, false, true))
+        static if (byVersion!(0, 0, 1))
             env.worldDatabase.saveWrathHonor(me.state.lowGuid, honorStored, added, arenaSeasonAtLoad);
         else
             env.worldDatabase.saveHonor(me.state.lowGuid, honorStored, added);
@@ -605,7 +605,7 @@ final class Honor
 
     package(dmangos.world) void refreshArenaSeason()
     {
-        static if (byVersion!(false, false, true))
+        static if (byVersion!(0, 0, 1))
             if (arenaSeasonAtLoad != arenaSeasonStamp(env.worldDatabase.worldState(arenaSeasonSaveId)))
             {
                 const fresh = env.worldDatabase.loadHonor(me.state.lowGuid);

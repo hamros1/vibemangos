@@ -343,7 +343,7 @@ private void characterExtras(WorldDatabase db, string name)
     const read = db.loadHonor(9201);
     assert(read.columns == honor && read.points == [HonorPointRecord(4, 9202, 10.5, 77, 1)],
         format!"%s: %s"(where, read));
-    static if (byVersion!(false, false, true))
+    static if (byVersion!(0, 0, 1))
         arenaHonorRollover(db, 9201, where);
     BattlegroundData left = {instance: 3, team: 1, joinMap: 1, joinX: 1, joinY: 2, joinZ: 3, joinO: 0.25};
     db.saveBattlegroundData(9201, left);

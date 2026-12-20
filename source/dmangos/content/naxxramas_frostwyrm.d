@@ -277,7 +277,7 @@ immutable SpellRule[] spellRules = [
     SpellRule(Sapphiron.iceboltImmunity, keptThroughCrash: true, pausesWithFight: true),
     // The 40-player Classic encounter curses ten random players (Warcraft Wiki, Sapphiron (Classic)).
     SpellRule(Sapphiron.lifeDrain, keptThroughCrash: true, areaRandomPlayerLimit: byVersion!(10, 0, 0)),
-    SpellRule(Sapphiron.frostAuraTick, resistsPeriodicDamage: byVersion!(true, false, false)),
+    SpellRule(Sapphiron.frostAuraTick, resistsPeriodicDamage: byVersion!(1, 0, 0) != 0),
     SpellRule(Kelthuzad.frostBlast, keptThroughCrash: true, pausesWithFight: true, savedEachTick: true),
     SpellRule(Kelthuzad.manaDetonation, keptThroughCrash: true, pausesWithFight: true),
     SpellRule(DetonateManaKelthuzad.detonation, harmsFriendsAround: true),

@@ -154,7 +154,7 @@ struct Ramparts
         if (riderDead && dragonDead && finale == EncounterState.inProgress)
         {
             finale = EncounterState.done;
-            static if (byVersion!(false, false, true))
+            static if (byVersion!(0, 0, 1))
                 copy.completeEncounter(2); // Vazruden the Herald's bit in build 12340, in both modes.
             copy.respawnObject(copy.heroic ? 185_169 : 185_168, 3600);
         }

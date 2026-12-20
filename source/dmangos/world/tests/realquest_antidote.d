@@ -5,7 +5,7 @@ version (unittest):
 
 import dmangos.clientversion : byVersion;
 
-static if (byVersion!(false, true, true))
+static if (byVersion!(0, 1, 1))
 unittest
 {
     import core.time : seconds;

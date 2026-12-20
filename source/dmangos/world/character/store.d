@@ -662,7 +662,7 @@ final class CharacterStatements
     HonorRecord loadHonor(uint player)
     {
         HonorRecord found;
-        static if (byVersion!(false, false, true))
+        static if (byVersion!(0, 0, 1))
             found.arenaSeason = arenaSeasonStamp(worldState(arenaSeasonSaveId));
         const columns = characters.select!(HonorRow, "FROM characters WHERE guid = ?")(player);
         if (columns.length)
@@ -746,7 +746,7 @@ final class CharacterStatements
     {
         characters.transaction({
             HonorColumns c = columns;
-            static if (byVersion!(false, false, true))
+            static if (byVersion!(0, 0, 1))
             {
                 if (!arenaSeason.isNull)
                 {
@@ -779,7 +779,7 @@ final class CharacterStatements
     /// See `WorldDatabase.resetArenaPoints`.
     void resetArenaPoints()
     {
-        static if (byVersion!(false, false, true))
+        static if (byVersion!(0, 0, 1))
             characters.execute!"UPDATE characters SET arena_currency = 0 WHERE arena_currency != 0"();
     }
 

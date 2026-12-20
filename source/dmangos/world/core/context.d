@@ -2238,13 +2238,11 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// Reload the affected honor data on online players after weekly maintenance or an arena season change.
-    void honorMaintained(Flag!"arenaOnly" arenaOnly = No.arenaOnly)
+    void honorMaintained(Flag!"arenaOnly" arenaOnly = No.arenaOnly, const(uint[2])[] arenaStates = null)
     {
         import dmangos.protocol.worldstate : updateWorldState;
         import dmangos.world.session : WorldSession;
-        import dmangos.world.social.arenaseasons : seasonWorldStates;
 
-        const arenaStates = arenaOnly ? seasonWorldStates(calendar.gameEvents, database) : null;
         foreach (session; sessions.allSessions)
             if (auto world = cast(WorldSession) session)
                 if (auto character = world.character)

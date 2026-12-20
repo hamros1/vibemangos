@@ -584,22 +584,34 @@ private Aura hastened(P)(Aura aura, P p, const(SpellInfo)* spell)
 
 private uint creaturePeriodicDamage(UnitRef victim, const(SpellInfo)* spell, uint level, uint amount, int resistance)
 {
-    import std.random : uniform;
-    import dmangos.world.combat : armorReducedDamage, partiallyResisted;
     import dmangos.world.spells.casting : isBinarySpell;
 
-    import dmangos.world.combat : resilienceReduced;
+    return periodicDamageTaken(victim, spell, level, amount, resistance, resists: true, binary: isBinarySpell(*spell)).damage;
+}
+
+/// A player resolves a creature aura using the caster level and resistance rule recorded for the spell.
+package(dmangos.world) auto creatureAppliedTick(UnitRef victim, const Aura aura, uint amount, bool resists)
+{
+    const school = aura.spell.casting.school;
+    const resistance = school > 1 && resists ? victim.resistance(school) : 0;
+    return periodicDamageTaken(victim, aura.spell, aura.casterLevel, amount, resistance, resists: resists, binary: false);
+}
+
+private auto periodicDamageTaken(UnitRef victim, const(SpellInfo)* spell, uint level, uint amount, int resistance,
+    bool resists, bool binary)
+{
+    import std.random : uniform;
+    import dmangos.world.combat : Resisted, armorReducedDamage, partiallyResisted, resilienceReduced;
 
     const school = spell.casting.school, fighter = victim.fighter;
-    uint damage;
-    if (school == 0)
-        damage = spell.isBleed ? amount : cast(uint) armorReducedDamage(level, fighter.armor, amount);
-    else if (school == 1)
-        damage = amount;
-    else
-        damage = partiallyResisted(amount, resistance, level, fighter, isBinarySpell(*spell),
-            uniform!"[]"(1u, 10000u, victim.map.random)).damage;
-    return resilienceReduced(damage, fighter, spell.casting.dmgClass); // (2.x's resilience)
+    auto taken = Resisted(amount, 0);
+    if (school == 0 && !spell.isBleed)
+        taken.damage = cast(uint) armorReducedDamage(level, fighter.armor, amount);
+    else if (school > 1 && resists)
+        taken = partiallyResisted(amount, resistance, level, fighter, binary,
+            uniform!"[]"(1u, 10_000u, victim.map.random));
+    taken.damage = resilienceReduced(taken.damage, fighter, spell.casting.dmgClass);
+    return taken;
 }
 
 /**

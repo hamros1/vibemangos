@@ -41,7 +41,6 @@ world/gm/learn.d 1272
 world/instances/alterac.d 176
 world/instances/arathi.d 31
 world/instances/battlefeats.d 5
-world/instances/battlefield.d 2
 world/instances/battleground.d 18
 world/instances/eyeofthestorm.d 38
 world/instances/isleofconquest.d 118

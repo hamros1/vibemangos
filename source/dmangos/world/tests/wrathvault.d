@@ -58,18 +58,18 @@ static if (isWotlk)
             raid.w.db.saveWorldState(wintergraspSaveId, savedWintergrasp(state.wintergrasp));
         }
 
-        battleIn(902, false);
+        battleIn(902, active: false);
         raid.run(1.seconds);
         assert(!raid.hero().auras.find(warning) && !(storm.values.unitFlags & banish));
-        battleIn(900, false);
+        battleIn(900, active: false);
         assert(raid.runUntil(() => raid.hero().auras.find(warning) !is null && raid.hero(1).auras.find(warning) !is null,
             2.seconds), "the native warning should reach both players at fifteen minutes");
         assert(!(storm.values.unitFlags & banish), "a warning leaves the idle boss attackable");
 
-        battleIn(603, false);
+        battleIn(603, active: false);
         raid.run(1.seconds);
         assert(!(storm.values.unitFlags & banish), "the idle watcher remains open more than ten minutes out");
-        battleIn(600, false);
+        battleIn(600, active: false);
         assert(raid.runUntil(() => (storm.values.unitFlags & banish) == banish, 2.seconds));
         assert((warder.values.unitFlags & banish) == banish, "the warders banish alongside their bosses");
         assert(rock.ai.inCombat && !(rock.values.unitFlags & banish), "a fight already under way may finish");
@@ -81,7 +81,7 @@ static if (isWotlk)
         raid.run(1.seconds);
         assert(!storm.ai.inCombat, "an idle boss cannot be pulled during the banish");
 
-        battleIn(1_200, true);
+        battleIn(1_200, active: true);
         raid.restartAfterCrash();
         assert(raid.w.context.worldPvp.state.wintergrasp.battling, "Wintergrasp published the battle kept in the database");
         storm = raid.the(emalon);
@@ -90,7 +90,7 @@ static if (isWotlk)
             "the restored copy follows the active battle");
         assert(!raid.hero().auras.find(warning), "the warning is gone during battle");
 
-        battleIn(8_000, false);
+        battleIn(8_000, active: false);
         assert(raid.runUntil(() => !(storm.values.unitFlags & banish), 2.seconds), "new fights are possible after battle");
         assert(raid.the(warderEntry).values.unitFlags == warderFlags, "the warder's original flags are restored");
         raid.engage(storm);

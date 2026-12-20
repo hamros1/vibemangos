@@ -24,16 +24,16 @@ import dmangos.world.spells.ids;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.movement : MoveOrder;
 import dmangos.protocol.packet : Packet;
-import dmangos.protocol.spell : spellModifier, updateAuraDuration;
+import dmangos.protocol.spell : nonMeleeDamageLog, spellModifier, updateAuraDuration;
 import dmangos.protocol.worldstate : phaseShiftChange;
 import dmangos.world.character.achievements : CountedOn, CriteriaType;
 import dmangos.world.character.quests : AreaSpell;
-import dmangos.world.combat : resilienceReduced;
 import dmangos.world.combat.unit : SwingRetaliationReply, UnitKind;
 import dmangos.world.objects : isPlayerGuid;
 import dmangos.world.objects.dynobject : DynamicObject;
 import dmangos.protocol.updatefields : shapeshiftFormByte, shapeshiftFormField;
-import dmangos.world.spells.auraapplication : leechTick, manaLeechTick, remoteLeechTick, remoteManaLeechTick, triggerWithValue;
+import dmangos.world.spells.auraapplication : creatureAppliedTick, leechTick, manaLeechTick, remoteLeechTick,
+    remoteManaLeechTick, triggerWithValue;
 import dmangos.world.spells.diminishing : DiminishingReturns;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.procs : ProcHit;
@@ -196,7 +196,6 @@ final class PlayerAuras
     import dmangos.world.core.defines : knownPower, Power, Stat, UnitFlags;
     import dmangos.protocol.opcodes;
     import dmangos.world.character.player : DeathState;
-    import dmangos.world.combat : armorReducedDamage;
     import dmangos.world.session.packets : ServerStandStateUpdate;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.protocol.updatefields;
@@ -1638,23 +1637,6 @@ package(dmangos.world):
                 removeAura(aura);
         }
 
-    /// A creature's damage over time on the player, after armor or the spell's partial resistance roll, and resilience.
-    private auto creatureTickTaken(const Aura aura, uint amount)
-    {
-        import std.random : uniform;
-        import dmangos.world.combat : Resisted, partiallyResisted;
-
-        const school = aura.spell.casting.school, fighter = me.state.fighter;
-        auto taken = Resisted(amount, 0);
-        if (school == 0 && !aura.spell.isBleed)
-            taken.damage = cast(uint) armorReducedDamage(aura.casterLevel, fighter.armor, amount);
-        else if (school > 1 && scripts.rule(aura.spell.id).resistsPeriodicDamage)
-            taken = partiallyResisted(amount, me.unit.resistance(school), aura.casterLevel, fighter,
-                binary: false, uniform!"[]"(1u, 10_000u, me.map.random));
-        taken.damage = resilienceReduced(taken.damage, fighter, aura.spell.casting.dmgClass);
-        return taken;
-    }
-
     /// The auras' time passes: their ticks, then those that ended; drink's mana.
     void update(Duration elapsed)
     {
@@ -1972,7 +1954,8 @@ package(dmangos.world):
             const scripted = aura.caster == me.state.guid ? 0 : scriptHooks.scriptedTickAmount(aura, i, amount);
             if (scripted <= 0)
                 return;
-            auto taken = creatureTickTaken(aura, scripted);
+            const taken = creatureAppliedTick(me.unit, aura, scripted,
+                resists: scripts.rule(aura.spell.id).resistsPeriodicDamage);
             uint damage = taken.damage;
             auto attacker = me.map.unit(aura.caster);
             if (aura.type(i) == AuraType.periodicLeech && !attacker && isPlayerGuid(aura.caster))
@@ -2000,8 +1983,6 @@ package(dmangos.world):
                 return dealDamage(attacker, me.unit, damage, Blow.periodic());
             }
             // Its creature gone: the periodic damage log (as CMaNGOS's leech sends), and the damage.
-            import dmangos.protocol.spell : nonMeleeDamageLog;
-
             const school = aura.spell.casting.school;
             tellAround(me.state.guid, nonMeleeDamageLog(me.state.guid, aura.caster, aura.spell.id, damage, school, absorbed, 0, Yes.periodic, 0, No.crit));
             const dealt = damage < v.health ? damage : v.health;

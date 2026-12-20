@@ -63,7 +63,7 @@ final class GameObjectFactory
                 go.scripts = scripts;
                 go.behaviour = scripts.create(ScriptKind.gameObject, *name);
             }
-        static if (byVersion!(false, true, true))
+        static if (byVersion!(0, 1, 1))
             armAreaTrap(go);
         return go;
     }

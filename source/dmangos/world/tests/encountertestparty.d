@@ -4,7 +4,7 @@ module dmangos.world.tests.encountertestparty;
 import std.typecons : Flag, No, Yes;
 import dmangos.clientversion : byVersion;
 
-static if (byVersion!(false, true, true)):
+static if (byVersion!(0, 1, 1)):
 
 import core.time : MonoTime, msecs;
 import std.typecons : BlackHole;
@@ -47,7 +47,7 @@ private class CombatLog : BlackHole!PlayerRelay
         {
             r.readPackedGuid();
             r.readPackedGuid();
-            static if (byVersion!(false, false, true))
+            static if (byVersion!(0, 0, 1))
                 r.read!ubyte(); // the cast's number precedes its spell ID on build 12340
             ++casts[r.read!uint];
             return;

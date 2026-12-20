@@ -19,10 +19,14 @@ import dmangos.world.social.arenateam : arenaStartRating;
 
 private enum uint firstEvent = byVersion!(53, 53, 2250), lastEvent = firstEvent + 3;
 private enum uint firstSeason = byVersion!(1, 1, 5);
-private enum resetAtSeasonStart = byVersion!(false, false, true);
+private enum resetAtSeasonStart = byVersion!(0, 0, 1);
 private enum uint gladiator = 29, duelist = 30, rival = 31, challenger = 32;
+private enum uint activeSeasonWorldState = 3191, previousSeasonWorldState = 3901;
+private enum uint deadlyFrostWyrm = 46_708, furiousFrostWyrm = 46_171, relentlessFrostWyrm = 47_840,
+    wrathfulFrostWyrm = 50_435;
 private immutable uint[4] tbcTitle = [0, 37, 40, 0], wrathTitle = [56, 132, 134, 142];
-private immutable uint[4] tbcMount = [30_609, 34_092, 37_676, 43_516], wrathMount = [46_708, 46_171, 47_840, 50_435];
+private immutable uint[4] tbcMount = [30_609, 34_092, 37_676, 43_516];
+private immutable uint[4] wrathMount = [deadlyFrostWyrm, furiousFrostWyrm, relentlessFrostWyrm, wrathfulFrostWyrm];
 private alias seasonalTitle = byVersion!(tbcTitle, tbcTitle, wrathTitle);
 private alias seasonalMount = byVersion!(tbcMount, tbcMount, wrathMount);
 
@@ -38,14 +42,14 @@ private uint activeEvent(const GameEvents events)
 /// The Wrath PvP frame's active and previous season. Unscheduled realms use build 12340's season.
 uint[2][] seasonWorldStates(const GameEvents events, WorldStateStore database)
 {
-    static if (byVersion!(false, false, true))
+    static if (byVersion!(0, 0, 1))
     {
         const event = activeEvent(events);
         const state = SeasonState.load(database);
         if ((event || state.openEvent || state.lastPaidEvent) && (!event || event != state.openEvent))
-            return [[3191u, 0], [3901u, 0]];
+            return [[activeSeasonWorldState, 0], [previousSeasonWorldState, 0]];
         const season = event ? event - firstEvent + firstSeason : firstSeason + 3;
-        return [[3191u, season], [3901u, season - 1]];
+        return [[activeSeasonWorldState, season], [previousSeasonWorldState, season - 1]];
     }
     return null;
 }
@@ -150,12 +154,12 @@ struct ArenaSeasons
 
     void poll(WorldContext world)
     {
-        static if (byVersion!(true, false, false))
+        static if (byVersion!(1, 0, 0))
             return;
         auto current = SeasonState.load(world.database);
         if (seen && (current.lastPaidEvent != noticedPayout
             || (resetAtSeasonStart && current.openEvent && current.openEvent != noticedOpen)))
-            world.honorMaintained(resetAtSeasonStart ? Yes.arenaOnly : No.arenaOnly);
+            publishChanges(world, null);
         noticedPayout = current.lastPaidEvent;
         noticedOpen = current.openEvent;
         seen = true;
@@ -282,7 +286,8 @@ struct ArenaSeasons
     private void publishChanges(WorldContext world, const uint[] changedTeams)
     {
         // Reload online players before their next honor save can write old titles or Arena Points.
-        world.honorMaintained(resetAtSeasonStart ? Yes.arenaOnly : No.arenaOnly);
+        const states = resetAtSeasonStart ? seasonWorldStates(world.calendar.gameEvents, world.database) : null;
+        world.honorMaintained(resetAtSeasonStart ? Yes.arenaOnly : No.arenaOnly, states);
         foreach (id; changedTeams)
             world.guildReloaded(id, arenaTeam: true);
     }
