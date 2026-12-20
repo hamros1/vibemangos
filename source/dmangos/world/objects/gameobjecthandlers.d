@@ -340,23 +340,34 @@ final class ObjectUse
                 me.state.countAchievement(CriteriaType.useGameObject, go.template_.entry);
         }
 
-    /// At a meeting stone: this player, or its party, waits for the stone's dungeon (`dmangos.world.social.meetingstone`).
-    /// (3.3.5a's client has no meeting stone queue: its number is `CMSG_SET_SAVED_INSTANCE_EXTEND` there.)
     static if (!isWotlk)
-    @Handles(Opcode.CMSG_MEETINGSTONE_JOIN, WorldState.inWorld)
-    void handleMeetingStoneJoin(const ClientGuid request)
     {
-        import dmangos.world.social.groupservice : GroupOp;
+        /// At a meeting stone: this player, or its party, waits for the stone's dungeon (`dmangos.world.social.meetingstone`).
+        /// (3.3.5a's client has no meeting stone queue: its number is `CMSG_SET_SAVED_INSTANCE_EXTEND` there.)
+        @Handles(Opcode.CMSG_MEETINGSTONE_JOIN, WorldState.inWorld)
+        void handleMeetingStoneJoin(const ClientGuid request)
+        {
+            import dmangos.world.social.groupservice : GroupOp;
 
-        auto go = cast(GameObject) me.map.findObject(request.guid);
-        if (go is null || go.type != GameObjectType.meetingStone || !withinInteraction(go, 2))
-            return;
-        // Within the stone's levels (data 0 and 1: patch 1.5.0 raised them; docs/research/rules-verification.md, 612).
-        const stone = go.template_.meetingStone;
-        const minLevel = stone.minLevel, maxLevel = stone.maxLevel;
-        if (me.state.level < minLevel || (maxLevel && me.state.level > maxLevel))
-            return;
-        me.grouping.groupCommand(GroupOp.meetingStoneJoin, 0, null, null, stone.area, me.state.classId);
+            auto go = cast(GameObject) me.map.findObject(request.guid);
+            if (go is null || go.type != GameObjectType.meetingStone || !withinInteraction(go, 2))
+                return;
+            // Within the stone's levels (data 0 and 1: patch 1.5.0 raised them; docs/research/rules-verification.md, 612).
+            const stone = go.template_.meetingStone;
+            const minLevel = stone.minLevel, maxLevel = stone.maxLevel;
+            if (me.state.level < minLevel || (maxLevel && me.state.level > maxLevel))
+                return;
+            me.grouping.groupCommand(GroupOp.meetingStoneJoin, 0, null, null, stone.area, me.state.classId);
+        }
+
+        /// The stone's window asks how this player stands in the queue.
+        @Handles(Opcode.CMSG_MEETINGSTONE_INFO, WorldState.inWorld)
+        void handleMeetingStoneInfo()
+        {
+            import dmangos.world.social.groupservice : GroupOp;
+
+            me.grouping.groupCommand(GroupOp.meetingStoneInfo);
+        }
     }
 
     /// Out of the meeting stone's queue.
@@ -373,15 +384,6 @@ final class ObjectUse
     package(dmangos.world) bool scriptTakesUse(GameObject go)
     {
         return context.objectScripts.gameObjectUsed(go, me.map, me.state.guid);
-    }
-
-    /// The stone's window asks how this player stands in the queue.
-    @Handles(Opcode.CMSG_MEETINGSTONE_INFO, WorldState.inWorld)
-    void handleMeetingStoneInfo()
-    {
-        import dmangos.world.social.groupservice : GroupOp;
-
-        me.grouping.groupCommand(GroupOp.meetingStoneInfo);
     }
 
     /// This player uses a game object: what happens depends on its type.

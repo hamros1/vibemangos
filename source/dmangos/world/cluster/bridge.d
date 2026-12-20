@@ -857,16 +857,17 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             cluster.lookingForGroupListedHere(m.player, m.listed);
     }
 
-    /// For the context: the Dungeon Finder made the group of a player another node simulates.
+    /// For the context: a Dungeon Finder order for a player another node simulates.
     void sendDungeonFinderOrder(ushort target, const ref DungeonFinderOrder entry)
     {
         node.sendTo(target, entry);
     }
 
-    /// The coordinator's Dungeon Finder made the group of a player here.
+    /// The coordinator's Dungeon Finder has work for a player here.
     void dungeonFinderOrder(ushort peer, const ref DungeonFinderOrder m)
     {
-        groupService.dungeonOrderHere(m);
+        if (peer == node.coordinatorNode)
+            groupService.dungeonOrderHere(m);
     }
 
     /// Another node's database script credits a player here.

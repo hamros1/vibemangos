@@ -164,6 +164,8 @@ void carryOutDungeonOrder(Character player, const ref DungeonFinderOrder order, 
         if (row !is null && player.state.mapId == row.mapId)
             player.travel.leaveInstance();
         return;
+    case DungeonOrder.locks:
+        return; // the group service handles the read
     }
 }
 

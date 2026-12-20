@@ -740,7 +740,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         // (the database as it is at each write: cluster fencing replaces it after this)
         this.groups_ = new Groups(() => this.database, this, next.group, config.battlegroup.length ? config.realmId : 0);
         groupService = new GroupService(this, this, this, groups,
-            (ServiceKind kind) => RealmServiceCheckpoint(this, kind));
+            (ServiceKind kind) => RealmServiceCheckpoint(this, kind), &nextGameplaySequence);
         groupService.listingChanged = &lookingForGroupListedAnywhere;
         deadCreatures.respawnAt = database.loadCreatureRespawns();
         creaturePools_ = new CreaturePools(() => this.database, config.realmId, data, deadCreatures.respawnAt);

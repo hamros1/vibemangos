@@ -84,8 +84,31 @@ final class DungeonFinderService
             return;
         case GroupOp.dungeonKickVote:
             return kickVote(c.guid, c.number != 0);
+        case GroupOp.dungeonStatus:
+            return sendQueueView(c.guid);
         default:
             return;
+        }
+    }
+
+    /// Send the active pane first and clear the other pane. Only a waiting ticket appears queued.
+    private void sendQueueView(ulong guid)
+    {
+        const group = groups.of(guid);
+        auto ticket = queue.ticketOf(guid);
+        if (ticket !is null && (ticket.group != (group is null ? 0 : group.id)
+            || (group !is null && !sameMembers(*ticket, group))))
+            ticket = null;
+        const state = ticket is null ? QueueState.init : stateOf(*ticket);
+        if (group !is null)
+        {
+            send(guid, lfgUpdateParty(UpdateType.status, state, lfgJoined: ticket !is null && !ticket.checking));
+            send(guid, lfgUpdatePlayer(UpdateType.status, QueueState.init));
+        }
+        else
+        {
+            send(guid, lfgUpdatePlayer(UpdateType.status, state));
+            send(guid, lfgUpdateParty(UpdateType.status, QueueState.init, lfgJoined: false));
         }
     }
 
@@ -840,6 +863,15 @@ unittest
     assert(players[1].take() == [Opcode.SMSG_LFG_UPDATE_PARTY, Opcode.SMSG_LFG_PROPOSAL_UPDATE]);
     assert(players[3].take() == [Opcode.SMSG_LFG_UPDATE_PLAYER, Opcode.SMSG_LFG_PROPOSAL_UPDATE]);
     assert(players[6].take() == []);
+    ask(1, GroupOp.dungeonStatus, 0);
+    assert(players[1].bodies[0][0 .. 4] == [UpdateType.status, 1, 1, 0]);
+    assert(players[1].bodies[1] == [UpdateType.status, 0]);
+    assert(players[1].take() == [Opcode.SMSG_LFG_UPDATE_PARTY, Opcode.SMSG_LFG_UPDATE_PLAYER]);
+    ask(3, GroupOp.dungeonStatus, 0);
+    assert(players[3].bodies[0][0 .. 3] == [UpdateType.status, 1, 0]);
+    assert(players[3].bodies[1] == [UpdateType.status, 0]);
+    assert(players[3].take() == [Opcode.SMSG_LFG_UPDATE_PLAYER, Opcode.SMSG_LFG_UPDATE_PARTY]);
+    assert(service.queue.ticketOf(1).proposal == first && service.queue.ticketOf(3).proposal == first);
     // One declines: out of the queue; the others wait again, and are matched with the last.
     answer(1, first, accept: true);
     answer(4, first, accept: false);

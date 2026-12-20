@@ -20,7 +20,8 @@ import dmangos.clientversion : byVersion, isTbc, isWotlk;
  */
 /**
  * Whether this build's client gives `opcode` to another message (3.3.5a: the meeting stone's numbers are the raid
- * lock extension (taken: `CMSG_SET_SAVED_INSTANCE_EXTEND`), the mailbox (0x297, sent) and others (0x2BB, its join refusal's, is the Dungeon Finder's `SMSG_LFG_ROLE_CHOSEN`,
+ * lock extension (`CMSG_SET_SAVED_INSTANCE_EXTEND`), the Dungeon Finder status request (0x296), the mailbox (0x297, sent),
+ * and others (0x2BB, its join refusal's, is the Dungeon Finder's `SMSG_LFG_ROLE_CHOSEN`,
  * which is sent); `SMSG_SET_REST_START`
  * a quest removed: TrinityCore 3.3.5's Opcodes.h, docs/wotlk-survey/). The session neither sends nor takes them.
  */
@@ -28,7 +29,8 @@ bool retiredOpcode(uint opcode, bool fromClient = false) pure nothrow @nogc @saf
 {
     // (0x06B is 1.12's `SMSG_IGNORE_LIST`, and the client's `CMSG_SET_CONTACT_NOTES` in 2.4.3 and 3.3.5a: taken)
     static if (isWotlk)
-        return (opcode >= 0x293 && opcode <= 0x299 && (opcode != 0x297 || fromClient)) || (opcode == 0x292 && !fromClient)
+        return (opcode >= 0x293 && opcode <= 0x299 && (opcode != 0x296 || !fromClient) && (opcode != 0x297 || fromClient))
+            || (opcode == 0x292 && !fromClient)
             || opcode == 0x21E || (opcode == 0x06B && !fromClient);
     else
         return false;
@@ -651,6 +653,7 @@ enum Opcode : uint
     CMSG_MEETINGSTONE_CHEAT = 0x294,
     SMSG_MEETINGSTONE_SETQUEUE = 0x295,
     CMSG_MEETINGSTONE_INFO = 0x296,
+    CMSG_LFG_GET_STATUS = 0x296, /// 3.3.5a's Dungeon Finder queue view request
     SMSG_MEETINGSTONE_COMPLETE = 0x297,
     SMSG_SHOW_MAILBOX = 0x297, /// 3.3.5a's: the mailbox window opens
     SMSG_MEETINGSTONE_IN_PROGRESS = 0x298,
@@ -1062,7 +1065,7 @@ bool uniqueValues(E, aliases...)()
 }
 
 static assert(uniqueValues!(Opcode, byVersion!("SMSG_INSTANCE_DIFFICULTY", "", ""),
-    "SMSG_SHOW_MAILBOX",
+    "SMSG_SHOW_MAILBOX", "CMSG_LFG_GET_STATUS",
     "CMSG_SET_CONTACT_NOTES", "SMSG_EQUIPMENT_SET_SAVED", "CMSG_LFG_JOIN", "CMSG_LFD_PLAYER_LOCK_INFO_REQUEST",
     "CMSG_LFG_LEAVE", "SMSG_LFG_ROLE_CHECK_UPDATE", "SMSG_LFG_JOIN_RESULT", "SMSG_LFG_QUEUE_STATUS",
     "SMSG_LFG_ROLE_CHOSEN", "SMSG_LFG_TELEPORT_DENIED", "SMSG_LFG_PLAYER_REWARD", "CMSG_LFG_SET_BOOT_VOTE",

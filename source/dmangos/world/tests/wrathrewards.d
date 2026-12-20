@@ -14,6 +14,7 @@ import dmangos.bytes : ByteReader;
 import dmangos.protocol.dungeonfinder : ClientLfgJoin, ClientLfgSetRoles, JoinResult, LockReason;
 import dmangos.protocol.group : ClientGroupName;
 import dmangos.protocol.opcodes : Opcode;
+import dmangos.world.character.player : PlayerState;
 import dmangos.world.character.inventory : Item, ItemPosCount, itemPos;
 import dmangos.world.character.quests : QuestState, QuestStatus;
 import dmangos.world.core.defines;
@@ -280,9 +281,8 @@ private struct Gear
     }
 }
 
-private Gear equipForQueue(ref TestClient player)
+private Gear equipForQueue(PlayerState state)
 {
-    auto state = player.session.character.state;
     auto inventory = state.inventory;
     auto ignored = new ItemTemplate;
     ignored.details.itemLevel = 300;
@@ -327,6 +327,28 @@ private uint playerLock(ref TestClient player, uint slot)
     return lockReason(r, slot);
 }
 
+private void finderStatus(ref TestClient player, uint slot = 0, bool grouped = false, bool queued = false)
+{
+    import dmangos.protocol.dungeonfinder : UpdateType;
+
+    player.write(Opcode.CMSG_LFG_GET_STATUS, null);
+    const packets = player.read();
+    const pane = grouped ? Opcode.SMSG_LFG_UPDATE_PARTY : Opcode.SMSG_LFG_UPDATE_PLAYER;
+    const cleared = grouped ? Opcode.SMSG_LFG_UPDATE_PLAYER : Opcode.SMSG_LFG_UPDATE_PARTY;
+    assert(bodyOf(packets, cleared) == [UpdateType.status, 0]);
+    auto active = ByteReader(bodyOf(packets, pane));
+    assert(active.read!ubyte == UpdateType.status && active.read!ubyte == (slot != 0));
+    if (slot)
+    {
+        if (grouped)
+            assert(active.read!ubyte == queued); // past the role check
+        assert(active.read!ubyte == queued);
+        active.skip(grouped ? 5 : 2);
+        assert(active.read!ubyte == 1 && active.read!uint == slot && active.readCString().length == 0);
+    }
+    assert(active.empty);
+}
+
 private void join(ref TestClient player, uint slot)
 {
     player.write(Opcode.CMSG_LFG_JOIN, ClientLfgJoin(roles: DungeonRole.tank, slots: [slot]));
@@ -354,12 +376,18 @@ unittest
     const client = w.context.clientData;
     auto lead = w.character(900, "Finderlead", 1, 80, []);
     auto member = w.character(901, "Findermate", 1, 80, []);
-    auto leadGear = equipForQueue(lead);
-    auto memberGear = equipForQueue(member);
+    auto leadGear = equipForQueue(lead.session.character.state);
+    auto memberGear = equipForQueue(member.session.character.state);
     auto queue = &w.context.groupService.dungeonFinder.queue;
     enum uint nexusHeroic = 226, nexusNormal = 225;
     const nexus = client.lfgDungeons.lookup(nexusHeroic);
-    assert(playerLock(lead, client.lfgDungeons.lookup(nexusNormal).slot) == 0, "normal Nexus has no gear lock");
+    const normal = client.lfgDungeons.lookup(nexusNormal).slot;
+    assert(playerLock(lead, normal) == 0, "normal Nexus has no gear lock");
+    finderStatus(lead);
+    join(lead, normal);
+    lead.read();
+    finderStatus(lead, normal, queued: true);
+    leave(lead);
 
     // Both difficulties of the Trial of the Champion and the Frozen Halls have their own requirement rows.
     immutable uint[2][] cases = [[nexusHeroic, 180], [245, 200], [249, 200], [251, 200], [252, 200],
@@ -404,6 +432,15 @@ unittest
     lead.read();
     member.read();
     assert(w.context.groups.of(900).members.length == 2);
+    finderStatus(member, grouped: true);
+    join(lead, normal);
+    member.read();
+    finderStatus(member, normal, grouped: true);
+    member.write(Opcode.CMSG_LFG_SET_ROLES, ClientLfgSetRoles(DungeonRole.damage));
+    member.read();
+    finderStatus(member, normal, grouped: true, queued: true);
+    leave(lead);
+    member.read();
 
     leadGear.setLevel(230);
     foreach (ref test; cases)
@@ -443,4 +480,93 @@ unittest
     assert(options.canFind(nexusHeroic));
     foreach (ref test; cases[1 .. $])
         assert(!options.canFind(test[0]), "the undergeared member excludes higher-threshold dungeons");
+}
+
+/// Party locks use each member's current owner, including after a handoff or a lost reply.
+unittest
+{
+    import core.time : seconds;
+    import std.typecons : No;
+    import dmangos.cluster.protocol : DungeonFinderOrder, DungeonOrder, GroupCommand, PresenceEntry;
+    import dmangos.world.social.group : Groups;
+    import dmangos.world.tests.testclient : TestPlayerRelay, opcodesOf;
+
+    if (!haveRealData())
+        return;
+    auto w = RealWorld.make(), worker = RealWorld.make();
+    worker.context.database = w.db;
+    auto relay = new TestPlayerRelay(w.context, worker.context);
+    auto lead = w.character(900, "Finderlead", 1, 80, []);
+    auto moving = w.character(901, "Findermate", 1, 80, []);
+    auto local = w.character(902, "Finderlocal", 1, 80, []);
+
+    lead.write(Opcode.CMSG_LFD_PARTY_LOCK_INFO_REQUEST, null);
+    assert(bodyOf(lead.read(), Opcode.SMSG_LFG_PARTY_INFO) == [0]);
+    foreach (mate; [&moving, &local])
+    {
+        lead.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName(mate.session.character.state.name));
+        mate.read();
+        mate.write(Opcode.CMSG_GROUP_ACCEPT, null);
+        mate.read();
+        lead.read();
+    }
+
+    const heroic = w.context.clientData.lfgDungeons.lookup(226).slot;
+    void expectLocks(uint[ulong] expected)
+    {
+        const packets = lead.read();
+        size_t count;
+        foreach (packet; packets)
+            count += packet.opcode == Opcode.SMSG_LFG_PARTY_INFO;
+        assert(count == 1, "one complete response to the party lock request");
+        auto body = ByteReader(bodyOf(packets, Opcode.SMSG_LFG_PARTY_INFO));
+        assert(body.read!ubyte == expected.length);
+        foreach (_; 0 .. expected.length)
+        {
+            const guid = body.read!ulong;
+            assert((guid in expected) && lockReason(body, heroic) == expected[guid]);
+            expected.remove(guid);
+        }
+        assert(body.empty);
+    }
+
+    lead.write(Opcode.CMSG_LFD_PARTY_LOCK_INFO_REQUEST, null);
+    expectLocks([901UL: LockReason.gearTooLow, 902UL: LockReason.gearTooLow]);
+    const party = Groups.stateOf(w.context.groups.of(900));
+    worker.context.groups.mirror(party);
+    assert(moving.session.character.migrateTo(worker.context.nodeId));
+    assert(relay.remote.character !is null && w.context.onlinePlayer(901) is null);
+    auto moved = relay.remote.character.state;
+    w.context.remotePlayers.presence(worker.context.nodeId, No.full,
+        [PresenceEntry(guid: moved.guid, name: moved.name, level: cast(ubyte) moved.level)], null);
+    auto gear = equipForQueue(moved);
+    gear.setLevel(180);
+    worker.context.cluster.forwardGroup = (const ref GroupCommand reply) {
+        w.context.groupService.run(reply, worker.context.nodeId);
+    };
+    DungeonFinderOrder pending;
+    w.context.groupService.dungeonOrderElsewhere = (ushort node, const ref DungeonFinderOrder order) {
+        assert(node == worker.context.nodeId && order.order == DungeonOrder.locks && order.player == 901);
+        pending = order;
+    };
+
+    lead.write(Opcode.CMSG_LFD_PARTY_LOCK_INFO_REQUEST, null);
+    const late = pending;
+    assert(late.query && !opcodesOf(lead.read()).canFind(Opcode.SMSG_LFG_PARTY_INFO));
+    w.now += 3.seconds;
+    w.context.groupService.meetingStonesTick(0.seconds);
+    expectLocks([902UL: LockReason.gearTooLow]);
+
+    lead.write(Opcode.CMSG_LFD_PARTY_LOCK_INFO_REQUEST, null);
+    assert(pending.query != late.query);
+    worker.context.groupService.dungeonOrderHere(late);
+    assert(!opcodesOf(lead.read()).canFind(Opcode.SMSG_LFG_PARTY_INFO));
+    worker.context.groupService.dungeonOrderHere(pending);
+    expectLocks([901UL: 0u, 902UL: LockReason.gearTooLow]);
+
+    gear.setLevel(180, -1);
+    lead.write(Opcode.CMSG_LFD_PARTY_LOCK_INFO_REQUEST, null);
+    worker.context.groupService.dungeonOrderHere(pending);
+    expectLocks([901UL: LockReason.gearTooLow, 902UL: LockReason.gearTooLow]);
+    assert(w.context.groupService.dungeonFinder.queue.tickets.length == 0);
 }

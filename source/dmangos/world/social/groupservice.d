@@ -16,6 +16,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.clientversion : isTbc, isWotlk;
 
 import dmangos.protocol.group : meetingStoneComplete, meetingStoneInProgress;
+import dmangos.protocol.dungeonfinder : DungeonLock, MemberLocks, lfgPartyInfo;
 import dmangos.protocol.lfg : lfgUpdate;
 
 public import dmangos.cluster.protocol : GroupOp; // a cluster message's field
@@ -29,8 +30,8 @@ import dmangos.world.social.meetingstone;
 import dmangos.world.social.lookingforgroup;
 import dmangos.world.social.dungeonfinder : carryOutDungeonOrder;
 import dmangos.world.social.dungeonfinderservice : DungeonFinderService;
-import dmangos.world.social.dungeonqueue : DungeonQueue, dungeonDone;
-import core.time : Duration, MonoTime, msecs;
+import dmangos.world.social.dungeonqueue : DungeonQueue, dungeonDone, dungeonNumbers, readDungeonNumbers;
+import core.time : Duration, MonoTime, msecs, seconds;
 import dmangos.world.core.online : OnlinePlayer;
 import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.session.packets;
@@ -156,6 +157,18 @@ final class GroupService
     private ubyte[] lastSavedState;
     private MonoTime recoveredInvitesUntil;
 
+    private struct PartyLockQuery
+    {
+        uint group;
+        ulong id;
+        MonoTime expires;
+        ushort[ulong] waiting;       // member -> worker asked
+        DungeonLock[][ulong] locks;  // includes members who have no locks
+    }
+
+    private ulong delegate() nextQuery;
+    private PartyLockQuery[ulong] partyLockQueries; // one pending query per requester
+
     private static struct CoordinatorState
     {
         OpenGroupInvite[] invites;
@@ -211,13 +224,15 @@ final class GroupService
     /// The groups' service: what it runs on (`env`), the players (`players`), the members' view across nodes
     /// (`directory`) and the groups themselves.
     this(WorldEnvironment env, PlayerDirectory players, GroupDirectory directory, Groups allGroups,
-        imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint delegate(ServiceKind) checkpointOf)
+        imported!"dmangos.world.cluster.servicecheckpoint".RealmServiceCheckpoint delegate(ServiceKind) checkpointOf,
+        ulong delegate() nextQuery)
     {
         this.checkpointOf = checkpointOf;
         this.env = env;
         this.players = players;
         this.directory = directory;
         this.allGroups = allGroups;
+        this.nextQuery = nextQuery;
         allGroups.leavingDungeonGroup = &leavingDungeonGroup;
         dungeonFinder = new DungeonFinderService(allGroups, directory,
             env.clientData is null ? null : env.clientData.lfgDungeons.rows, &online, &nameOf, &dungeonOrder);
@@ -266,6 +281,7 @@ final class GroupService
         meetingStones = MeetingStoneQueue.init;
         lookingForGroup = LookingForGroupList.init;
         dungeonFinder.queue = DungeonQueue.init;
+        partyLockQueries = null;
     }
 
     private ubyte[] saveCoordinatorState()
@@ -310,6 +326,8 @@ final class GroupService
     {
         if (!env.canWrite())
             return;
+        if (c.op == GroupOp.dungeonPartyLocksReply)
+            return dungeonPartyLocksReply(c, via);
         scope (success) checkpoint(Yes.changed);
         players.heardFrom(c.guid, via);
         auto groups = allGroups;
@@ -411,34 +429,18 @@ final class GroupService
         case GroupOp.assistant, GroupOp.partyAssignment:
             return roleCommand(c);
         case GroupOp.battlegroundAdd:
-        {
-            // A battleground's team raid: no invitation is shown; the leader's group is made if need be, and a raid.
-            if (groups.of(c.target) !is null || groups.invitationOf(c.target) !is null)
-                return;
-            auto group = groups.of(c.guid);
-            if (group is null)
-            {
-                if (groups.invitationOf(c.guid) !is null)
-                    return;
-                group = groups.newGroup();
-                if (!group.addLeaderInvite(c.guid, c.name))
-                    return;
-                group.create();
-            }
-            else if (!group.isLeader(c.guid))
-                return;
-            if (group.isFull)
-                return;
-            group.addMember(c.target, c.text);
-            if (!group.isRaid)
-                group.convertToRaid();
-            return;
-        }
+            return battlegroundAdd(c);
         case GroupOp.meetingStoneJoin, GroupOp.meetingStoneLeave, GroupOp.meetingStoneInfo, GroupOp.lfgWish,
             GroupOp.lfgMore, GroupOp.lfgComment, GroupOp.lfgClearWishes, GroupOp.lfgSwitch, GroupOp.lfgList,
             GroupOp.dungeonJoin, GroupOp.dungeonLeave, GroupOp.dungeonRoles, GroupOp.dungeonProposal,
             GroupOp.dungeonDone, GroupOp.dungeonKickVote, GroupOp.boardBrowse, GroupOp.boardPick:
             return queueCommand(c);
+        case GroupOp.dungeonStatus:
+            return dungeonFinder.run(c);
+        case GroupOp.dungeonPartyLocks:
+            return askDungeonPartyLocks(c.guid);
+        case GroupOp.dungeonPartyLocksReply:
+            return;
         case GroupOp.logout:
             // Logging out: invitations lapse; a party (not a raid) is left when logging out normally.
             leaveQueues(c.guid);
@@ -459,6 +461,7 @@ final class GroupService
     {
         import std.sumtype : match;
 
+        expireDungeonPartyLocks();
         scope (success) checkpoint(No.changed);
         if (recoveredInvitesUntil != MonoTime.init)
         {
@@ -583,10 +586,130 @@ final class GroupService
     {
         static if (isWotlk)
             if (auto who = players.onlinePlayer(order.player))
-                carryOutDungeonOrder(who, order, env.clientData, env.worldData);
+            {
+                if (order.order != DungeonOrder.locks)
+                    return carryOutDungeonOrder(who, order, env.clientData, env.worldData);
+                if (!who.transferring)
+                    who.grouping.groupCommand(GroupOp.dungeonPartyLocksReply, order.requester,
+                        number: cast(uint) order.query, number2: cast(uint)(order.query >> 32),
+                        numbers: dungeonNumbers(null, who.grouping.dungeonLocks()));
+            }
     }
 
 private:
+    void askDungeonPartyLocks(ulong requester)
+    {
+        auto group = allGroups.of(requester);
+        PartyLockQuery query;
+        if (auto pending = requester in partyLockQueries)
+        {
+            if (group !is null && pending.group == group.id)
+                return;
+            partyLockQueries.remove(requester);
+        }
+        if (group is null)
+            return sendDungeonPartyLocks(requester, query);
+
+        query.group = group.id;
+        foreach (ref member; group.members)
+        {
+            const guid = member.guid;
+            if (guid == requester)
+                continue;
+            if (auto local = players.onlinePlayer(guid))
+                query.locks[guid] = local.grouping.dungeonLocks();
+            else if (dungeonOrderElsewhere !is null)
+                if (const remote = players.remotePlayer(guid))
+                    query.waiting[guid] = remote.node;
+        }
+        if (!query.waiting.length)
+            return sendDungeonPartyLocks(requester, query);
+
+        query.id = nextQuery();
+        query.expires = env.now() + 2.seconds;
+        partyLockQueries[requester] = query;
+        foreach (guid, node; query.waiting.dup)
+        {
+            const order = DungeonFinderOrder(player: guid, order: DungeonOrder.locks,
+                requester: requester, query: query.id);
+            dungeonOrderElsewhere(node, order);
+        }
+    }
+
+    void dungeonPartyLocksReply(const ref GroupCommand c, ushort via)
+    {
+        auto query = c.target in partyLockQueries;
+        if (query is null || query.id != ((cast(ulong) c.number2 << 32) | c.number))
+            return;
+        auto expected = c.guid in query.waiting;
+        const remote = players.remotePlayer(c.guid);
+        if (expected is null || *expected != via || remote is null || remote.node != via)
+            return;
+        uint[] asked;
+        DungeonLock[] locks;
+        if (!readDungeonNumbers(c.numbers, asked, locks) || asked.length)
+            return;
+        query.locks[c.guid] = locks;
+        query.waiting.remove(c.guid);
+        if (!query.waiting.length)
+            finishDungeonPartyLocks(c.target);
+    }
+
+    void expireDungeonPartyLocks()
+    {
+        if (!partyLockQueries.length)
+            return;
+        const now = env.now();
+        ulong[] expired;
+        foreach (requester, ref query; partyLockQueries)
+            if (query.expires <= now)
+                expired ~= requester;
+        foreach (requester; expired)
+            finishDungeonPartyLocks(requester);
+    }
+
+    void finishDungeonPartyLocks(ulong requester)
+    {
+        auto query = partyLockQueries[requester];
+        partyLockQueries.remove(requester);
+        sendDungeonPartyLocks(requester, query);
+    }
+
+    void sendDungeonPartyLocks(ulong requester, const ref PartyLockQuery query)
+    {
+        MemberLocks[] result;
+        if (auto group = allGroups.of(requester))
+            if (group.id == query.group)
+                foreach (ref member; group.members)
+                    if (auto locks = member.guid in query.locks)
+                        result ~= MemberLocks(member.guid, *locks);
+        directory.deliverTo(requester, lfgPartyInfo(result));
+    }
+
+    // A battleground's team raid invites without prompting. Make its leader's group if needed.
+    void battlegroundAdd(const ref GroupCommand c)
+    {
+        if (allGroups.of(c.target) !is null || allGroups.invitationOf(c.target) !is null)
+            return;
+        auto group = allGroups.of(c.guid);
+        if (group is null)
+        {
+            if (allGroups.invitationOf(c.guid) !is null)
+                return;
+            group = allGroups.newGroup();
+            if (!group.addLeaderInvite(c.guid, c.name))
+                return;
+            group.create();
+        }
+        else if (!group.isLeader(c.guid))
+            return;
+        if (group.isFull)
+            return;
+        group.addMember(c.target, c.text);
+        if (!group.isRaid)
+            group.convertToRaid();
+    }
+
     // At a stone: a party's leader queues its party; a player alone queues itself.
     /// The assistant flag, by the leader; 2.4.3's main tank and main assist, by the leader or an assistant (TrinityCore
     /// 3.3.5 `HandlePartyAssignmentOpcode`).
@@ -778,6 +901,7 @@ private:
         case GroupOp.meetingStoneLeave: case GroupOp.meetingStoneInfo: case GroupOp.partyAssignment:
         case GroupOp.dungeonJoin: case GroupOp.dungeonLeave: case GroupOp.dungeonRoles: case GroupOp.dungeonProposal:
         case GroupOp.dungeonDone: case GroupOp.dungeonKickVote: case GroupOp.boardBrowse: case GroupOp.boardPick:
+        case GroupOp.dungeonStatus: case GroupOp.dungeonPartyLocks: case GroupOp.dungeonPartyLocksReply:
             return;
         }
         const status = lfgUpdate(e.queued, e.lookingForGroup, e.lookingForMore,

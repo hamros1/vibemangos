@@ -12,7 +12,7 @@ import dmangos.protocol.group : ClientRaidReadyCheck, ClientRaidTargetUpdate;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.group : ClientPartyAssignment, partyMemberStatsFull, raidReadyCheck, raidReadyCheckAnswer, raidReadyCheckFinished;
 import dmangos.protocol.dungeonfinder : ClientLfgJoin, ClientLfgProposalResult, ClientLfgSetBootVote,
-    ClientLfgSetRoles, ClientLfgTeleport, DungeonLock, JoinResult, MemberLocks, lfgPartyInfo, lfgPlayerInfo,
+    ClientLfgSetRoles, ClientLfgTeleport, DungeonLock, JoinResult, lfgPlayerInfo,
     lfgTeleportDenied, TeleportDenied;
 import dmangos.world.data.clientdata : Team;
 
@@ -454,6 +454,13 @@ package(dmangos.world):
 
     static if (isWotlk)
     {
+        /// The Dungeon Finder asks the group coordinator for the current queue view.
+        @Handles(Opcode.CMSG_LFG_GET_STATUS, WorldState.inWorld)
+        void handleLfgGetStatus()
+        {
+            groupCommand(GroupOp.dungeonStatus);
+        }
+
         /// 3.3.5a's Dungeon Finder opened: the random dungeons' rewards and the dungeons the player may not join.
         @Handles(Opcode.CMSG_LFD_PLAYER_LOCK_INFO_REQUEST, WorldState.inWorld)
         void handlePlayerLockInfo()
@@ -463,20 +470,11 @@ package(dmangos.world):
                 locksOf(seeker, env.clientData, env.worldData)));
         }
 
-        /// ditto, for its group: the dungeons each other member may not join (those this node simulates).
+        /// ditto, for its group: the dungeons each other online member may not join.
         @Handles(Opcode.CMSG_LFD_PARTY_LOCK_INFO_REQUEST, WorldState.inWorld)
         void handlePartyLockInfo()
         {
-            MemberLocks[] members;
-            if (auto group = groups.of(me.state.guid))
-                foreach (ref slot; group.members)
-                    if (slot.guid != me.state.guid)
-                        if (auto member = players.onlinePlayer(slot.guid))
-                        {
-                            const seeker = seekerOf(member);
-                            members ~= MemberLocks(slot.guid, locksOf(seeker, env.clientData, env.worldData));
-                        }
-            me.deliver(lfgPartyInfo(members));
+            groupCommand(GroupOp.dungeonPartyLocks);
         }
 
         /// A join to the Dungeon Finder's queue, alone or for its group (whose members are then asked their roles).
@@ -486,7 +484,7 @@ package(dmangos.world):
             const roles = rolesForClass(me.state.classId, request.roles);
             groupCommand(GroupOp.dungeonJoin, 0, request.comment, null,
                 askOf(roles, request.noPartial != 0, request.achievements != 0).packed, refusal(),
-                dungeonNumbers(request.slots, myLocks()));
+                dungeonNumbers(request.slots, dungeonLocks()));
         }
 
         /// Out of the queue (for a group: the group's).
@@ -502,7 +500,7 @@ package(dmangos.world):
         {
             const roles = rolesForClass(me.state.classId, request.roles);
             groupCommand(GroupOp.dungeonRoles, 0, null, null, askOf(roles, noPartial: false, achievements: false).packed, refusal(),
-                dungeonNumbers(null, myLocks()));
+                dungeonNumbers(null, dungeonLocks()));
         }
 
         /// A vote on putting a member out of its Dungeon Finder group.
@@ -549,41 +547,41 @@ package(dmangos.world):
         {
             return me.state.auras.find(spellDungeonDeserter) !is null ? JoinResult.deserterPlayer : JoinResult.ok;
         }
+    }
 
-        private DungeonLock[] myLocks()
-        {
-            const seeker = seekerOf(character);
-            return locksOf(seeker, env.clientData, env.worldData);
-        }
+    package(dmangos.world) DungeonLock[] dungeonLocks()
+    {
+        const seeker = seekerOf(character);
+        return locksOf(seeker, env.clientData, env.worldData);
+    }
 
-        /// The map of the dungeon the Dungeon Finder made `guid`'s group for, while not done; else `uint.max`.
-        private uint ownDungeonMap(ulong guid)
-        {
-            const group = groups.of(guid);
-            if (group is null || !group.dungeonSlot || (group.dungeonFlags & dungeonDone))
-                return uint.max;
-            const row = env.clientData.lfgDungeons.lookup(group.dungeonSlot & 0xFF_FFFF);
-            return row is null || row.mapId < 0 ? uint.max : row.mapId;
-        }
+    /// The map of the dungeon the Dungeon Finder made `guid`'s group for, while not done; else `uint.max`.
+    private uint ownDungeonMap(ulong guid)
+    {
+        const group = groups.of(guid);
+        if (group is null || !group.dungeonSlot || (group.dungeonFlags & dungeonDone))
+            return uint.max;
+        const row = env.clientData.lfgDungeons.lookup(group.dungeonSlot & 0xFF_FFFF);
+        return row is null || row.mapId < 0 ? uint.max : row.mapId;
+    }
 
-        /// What the Dungeon Finder asks of `player`.
-        private Seeker seekerOf(Character player)
-        {
-            Seeker seeker;
-            seeker.level = player.state.level;
-            seeker.team = env.clientData.teamForRace(player.state.race);
-            seeker.maxLevel = env.settings.maxPlayerLevel;
-            seeker.itemLevel = player.state.inventory.finderItemLevel();
-            seeker.hasItem = (uint item) => player.state.hasItem(item);
-            seeker.questRewarded = (uint quest) => player.quests.questRewarded(quest);
-            seeker.doneToday = (uint quest) => player.quests.doneToday(quest);
-            seeker.holidayActive = env.worldData.npcs.conditions.holidayActive;
-            // (a group the Dungeon Finder made is not kept out of its own dungeon: asking for more for it)
-            const own = ownDungeonMap(player.state.guid);
-            seeker.savedToHeroic = (uint mapId) => mapId != own && (dungeons.bindKey(mapId, heroic: true)
-                in dungeons.bindsOf(player.state.guid)) !is null;
-            return seeker;
-        }
+    /// What the Dungeon Finder asks of `player`.
+    private Seeker seekerOf(Character player)
+    {
+        Seeker seeker;
+        seeker.level = player.state.level;
+        seeker.team = env.clientData.teamForRace(player.state.race);
+        seeker.maxLevel = env.settings.maxPlayerLevel;
+        seeker.itemLevel = player.state.inventory.finderItemLevel();
+        seeker.hasItem = (uint item) => player.state.hasItem(item);
+        seeker.questRewarded = (uint quest) => player.quests.questRewarded(quest);
+        seeker.doneToday = (uint quest) => player.quests.doneToday(quest);
+        seeker.holidayActive = env.worldData.npcs.conditions.holidayActive;
+        // (a group the Dungeon Finder made is not kept out of its own dungeon: asking for more for it)
+        const own = ownDungeonMap(player.state.guid);
+        seeker.savedToHeroic = (uint mapId) => mapId != own && (dungeons.bindKey(mapId, heroic: true)
+            in dungeons.bindsOf(player.state.guid)) !is null;
+        return seeker;
     }
 }
 

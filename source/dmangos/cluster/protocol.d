@@ -27,7 +27,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes when peers must agree on message or handoff state. Classic 153 can send translated EventAI state.
-enum ushort protocolVersion = byVersion!(153, 152, 152);
+enum ushort protocolVersion = byVersion!(154, 153, 153);
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -133,6 +133,7 @@ enum DungeonOrder : ubyte
     enter,    /// the Dungeon Finder made its group: into the dungeon (from a random dungeon's queue: Dungeon Cooldown)
     deserted, /// it left its Dungeon Finder group before the dungeon was done: Dungeon Deserter, and out
     removed,  /// it was put out of its Dungeon Finder group, or left it done: out of the dungeon
+    locks,    /// report the player's current dungeon locks for a party member's query
 }
 
 /**
@@ -148,6 +149,8 @@ struct DungeonFinderOrder
     DungeonOrder order;
     uint dungeon;
     uint random;
+    ulong requester; /// locks: the party member who asked
+    ulong query;     /// locks: correlates the replies with that request
 }
 
 /**
@@ -984,6 +987,9 @@ enum GroupOp : ubyte
     // A Forever realm's Group Finder board (1.12's gossip; `dmangos.world.social.groupfinder`)
     boardBrowse,     /// the listings for an activity: `number` its type, `number2` its entry, `target` the board
     boardPick,       /// the listing at `number` of the last browsed asked to be joined
+    dungeonStatus,   /// the player's current Dungeon Finder queue view
+    dungeonPartyLocks, /// the other online party members' current Dungeon Finder locks
+    dungeonPartyLocksReply, /// `target`: requester; `number`/`number2`: low/high query id; `numbers`: locks
 }
 
 /// What a `GmRemote` does to its target.
@@ -1557,7 +1563,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = byVersion!(153, 152, 152), recordedFingerprint = 0x9892e7f7c95f17bfUL;
+private enum recordedVersion = byVersion!(154, 153, 153), recordedFingerprint = 0xf51a2ba55009debbUL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "
