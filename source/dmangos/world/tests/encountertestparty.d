@@ -29,8 +29,14 @@ import dmangos.protocol.opcodes : Opcode;
 
 private class CombatLog : BlackHole!PlayerRelay
 {
+    struct SpellDamage
+    {
+        long beforeMitigation;
+        bool critical;
+    }
+
     ulong[2][][uint] damageTargets;
-    uint[][uint] damageAmounts;
+    SpellDamage[][uint] spellDamage;
     ulong[2][][uint] healTargets;
     uint[uint] damageEvents, casts;
     const(ubyte)[][] chat; /// the chat packets the first player received
@@ -65,7 +71,16 @@ private class CombatLog : BlackHole!PlayerRelay
         if (!damage) return;
         ++damageEvents[spell];
         damageTargets[spell] ~= [caster, victim];
-        damageAmounts[spell] ~= damage;
+        static if (byVersion!(0, 0, 1))
+            r.read!uint(); // overkill
+        r.read!ubyte(); // school
+        const absorbed = r.read!uint();
+        const resisted = r.read!int();
+        r.skip(2); // periodic and reserved bytes
+        const blocked = r.read!uint();
+        enum uint criticalHit = 0x02;
+        const critical = (r.read!uint() & criticalHit) != 0;
+        spellDamage[spell] ~= SpellDamage(cast(long) damage + absorbed + resisted + blocked, critical);
     }
 }
 

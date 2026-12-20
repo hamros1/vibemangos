@@ -364,8 +364,12 @@ private void checkEnergyStorm(ref Run run, Creature zuljin)
     const vortices = run.mobs(24_136);
     foreach (hit; run.log.damageTargets[zap][before .. $])
         assert(hit[1] == caster && vortices.any!(vortex => vortex.guid == hit[0]), "only the casting priest is zapped by a vortex");
-    foreach (amount; run.log.damageAmounts[zap][before .. $])
-        assert(amount == 1_250, "the unresisted Zap deals 1,250 damage");
+    foreach (hit; run.log.spellDamage[zap][before .. $])
+    {
+        const expected = hit.critical ? 1_875 : 1_250;
+        assert(hit.beforeMitigation == expected,
+            format!"Zap deals %s instead of %s damage before mitigation"(hit.beforeMitigation, expected));
+    }
 }
 
 private void warbringerImmunities(WorldData d, ClientData c)
