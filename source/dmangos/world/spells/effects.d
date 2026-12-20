@@ -25,7 +25,7 @@ import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.rules : rules;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
-import dmangos.clientversion : isWotlk;
+import dmangos.clientversion : byVersion, isWotlk;
 import dmangos.world.character : Character, tellDrunkenState;
 import dmangos.world.social.dungeonfinder : dungeonFinderSpell;
 import dmangos.world.spells.classspells : ClassRules, CustomValues;
@@ -432,6 +432,8 @@ void countLanded(Map map, const(SpellInfo)* spell, const(TargetResult)[] results
 }
 
 /// What a creature's cast does of what a player's does (the rest of the effects a player's does are its own yet).
+private enum creatureEnemyAreas = byVersion!(false, true, true);
+
 private enum SpellEffect[] creaturesDo = [SpellEffect.none, SpellEffect.schoolDamage,
     SpellEffect.weaponDamageNoschool, SpellEffect.weaponPercentDamage, SpellEffect.weaponDamage,
     SpellEffect.normalizedWeaponDmg, SpellEffect.applyAura, SpellEffect.applyAreaAuraParty,
@@ -459,12 +461,13 @@ private enum SpellEffect[] creaturesDo = [SpellEffect.none, SpellEffect.schoolDa
     SpellEffect.unlearnSpecialization,
     // 3.3.5a's
     SpellEffect.killCredit, SpellEffect.applyAreaAuraRaid, SpellEffect.createItem2, SpellEffect.applyAreaAuraOwner]
-    ~ (isWotlk ? [SpellEffect.applyAreaAuraEnemy, SpellEffect.jump, SpellEffect.forceCast, SpellEffect.gameObjectDamage,
+    ~ (creatureEnemyAreas ? [SpellEffect.applyAreaAuraEnemy] : [])
+    ~ (isWotlk ? [SpellEffect.jump, SpellEffect.forceCast, SpellEffect.gameObjectDamage,
         SpellEffect.gameObjectRepair, SpellEffect.gameObjectSetDestructionState] : []);
 
 /// What a player's cast does not do yet, though a creature's does (a skill step comes with the learning of a spell).
 private enum SpellEffect[] notDoneByPlayers = [SpellEffect.skillStep]
-    ~ (isWotlk ? [SpellEffect.applyAreaAuraEnemy] : []);
+    ~ (creatureEnemyAreas ? [SpellEffect.applyAreaAuraEnemy] : []);
 
 /// Whether a cast of `kind` does `effect` (the NPC sweep names what is not done by this).
 bool doneBy(UnitKind kind, const ref SpellInfo spell, size_t i) pure nothrow @nogc @safe
@@ -755,7 +758,10 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
         if (auto who = playerAt(target))
             who.scriptHooks.unlearnSpecialization(spell.triggerSpell[i]);
         break;
-    default: // 3.3.5a's enemy area aura, Feral Charge - Cat's leap, Call of the Elements, Titan's Grip
+    case SpellEffect.applyAreaAuraEnemy: // A creature's aura, renewed on enemies within its radius.
+        caster.ai.enemyAreas.hold(spell);
+        break;
+    default: // 3.3.5a's Feral Charge - Cat's leap, Call of the Elements, Titan's Grip
         return wotlkEffect(caster, spell, i, target, targets);
     }
 }
@@ -896,9 +902,6 @@ private void wotlkEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, u
     auto p = caster.character;
     switch (spell.effect[i])
     {
-    case SpellEffect.applyAreaAuraEnemy: // SPELL_EFFECT_APPLY_AREA_AURA_ENEMY: a creature's, on its enemies near
-        caster.ai.enemyAreas.hold(spell); // (`dmangos.world.spells.enemyareas`)
-        break;
     case SpellEffect.jump: // SPELL_EFFECT_JUMP: the player jumps toward the selected unit (Icy Grip).
         if (target != caster.guid)
             if (auto destination = caster.map.unit(target))

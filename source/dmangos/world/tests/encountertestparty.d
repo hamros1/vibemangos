@@ -29,6 +29,7 @@ import dmangos.protocol.opcodes : Opcode;
 private class CombatLog : BlackHole!PlayerRelay
 {
     ulong[2][][uint] damageTargets;
+    uint[][uint] damageAmounts;
     ulong[2][][uint] healTargets;
     uint[uint] damageEvents, casts;
     const(ubyte)[][] chat; /// the chat packets the first player received
@@ -57,9 +58,11 @@ private class CombatLog : BlackHole!PlayerRelay
         if (opcode != Opcode.SMSG_SPELLNONMELEEDAMAGELOG) return;
         const victim = r.readPackedGuid(), caster = r.readPackedGuid();
         const spell = r.read!uint;
-        if (!r.read!uint) return;
+        const damage = r.read!uint;
+        if (!damage) return;
         ++damageEvents[spell];
         damageTargets[spell] ~= [caster, victim];
+        damageAmounts[spell] ~= damage;
     }
 }
 

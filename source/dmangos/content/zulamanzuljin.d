@@ -14,9 +14,8 @@
 ///   (Claw Rage at one not his victim, Lynx Rush: ten charges), the dragonhawk (Flame Whirl, Pillar of Fire and its
 ///   column, Flame Breath); a spirit drained lies still. His death: his words, the spirits fade. Beyond his terrace he
 ///   goes home.
-/// (Not done: the Hex Lord's immunity to disarming but against a warrior's or rogue's soul; the Energy Storm's zaps at
-/// those casting (the core's aura proc). Done in the script, as this engine has it not: Siphon Soul's player, Lynx
-/// Rush's charges.)
+/// The Hex Lord's disarm immunity against classes other than warriors and rogues remains open. The script handles
+/// Siphon Soul's target, the Eagle's Energy Storm zaps and Lynx Rush's charges.
 module dmangos.content.zulamanzuljin;
 
 import core.time : Duration;
@@ -192,7 +191,31 @@ struct Malacrass
 
 // Zul'jin ------------------------------------------------------------------------------------------------------------
 
-private enum uint featherVortex = 24_136;
+private enum uint featherVortex = 24_136, energyStorm = 43_983, zapVortex = 42_577, zapPlayer = 43_137;
+
+/// Energy Storm asks the nearest Feather Vortex to zap a player when their mana spell finishes.
+@spell("spell_zuljin_energy_storm") @tbcSpellIds(energyStorm)
+struct EnergyStorm
+{
+    void on(ref SpellContext s, const ref AuraProcced e)
+    {
+        if (s.spellIs(e.spell, SpellTrait.costsMana) && s.spellIs(e.spell, SpellTrait.costs))
+            s.castProc(zapVortex, e.target);
+        else
+            s.refuse();
+    }
+}
+
+@spell("spell_zuljin_zap") @tbcSpellIds(zapVortex)
+struct Zap
+{
+    void on(ref SpellContext s, const ref EffectHit e)
+    {
+        if (e.target.entry == featherVortex && e.caster.isPlayer)
+            s.castSpell(e.target, zapPlayer, e.caster, triggered: false);
+        s.consume();
+    }
+}
 
 /// His shapes after the troll: their spells, his words, his emote, the spirit he drains.
 private struct Shape
@@ -267,6 +290,7 @@ struct Zuljin
 
     private void dropVortices(ref CreatureContext me)
     {
+        me.removeAura(me.self, energyStorm);
         EntityRef[8] found;
         foreach (one; found[0 .. me.creaturesNearby(featherVortex, 150, found[])])
             me.despawn(one);
@@ -307,7 +331,6 @@ struct Zuljin
         nextAt -= 20;
         if (phase == Phase.eagle)
         {
-            me.removeAura(me.self, 43_983);
             dropVortices(me);
             me.unitFlags(UnitFlag.stunned, set: false);
         }
@@ -355,7 +378,7 @@ struct Zuljin
         me.castSelf(shapes[phase.now].spell, triggered: true);
         if (phase == Phase.eagle)
         {
-            me.castSelf(43_983, triggered: true); // Energy Storm
+            me.castSelf(energyStorm, triggered: true);
             Location at;
             me.locationOf(me.self, at);
             foreach (i, ref one; vortices) // Summon Cyclone: four Feather Vortices about him

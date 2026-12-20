@@ -21,9 +21,9 @@ private struct Run
     Party party;
     alias party this;
 
-    this(WorldData data, ClientData client, Position at, uint memberCount = 3)
+    this(WorldData data, ClientData client, Position at, uint memberCount = 3, ubyte thirdClass = 1)
     {
-        party = new Party(data, client, zulAman, at, memberCount: memberCount);
+        party = new Party(data, client, zulAman, at, thirdClass: thirdClass, memberCount: memberCount);
         party.keepAtFullHealth = party.lastingHealth = true;
     }
 
@@ -243,7 +243,7 @@ private void halazzi(WorldData data, ClientData client)
 /// opened, Zul'jin's words and savages; Zul'jin through his four shapes; his death, the spirits fading.
 private void hexLordAndZuljin(WorldData data, ClientData client)
 {
-    auto run = Run(data, client, Position(120, 1000, 34));
+    auto run = Run(data, client, Position(120, 1000, 34), thirdClass: 5); // priest
     foreach (i, entry; [23574u, 23578u]) // Akil'zon, Jan'alai
     {
         run.move(0, [Position(360, 1407, 75.5), Position(-30, 1150, 18.8)][i]);
@@ -297,7 +297,12 @@ private void hexLordAndZuljin(WorldData data, ClientData client)
         run.hit(zuljin, zuljin.values.health - zuljin.values.maxHealth * (79 - 20 * cast(uint) i) / 100);
         run.waitUntil(() => zuljin.auras.find(shape) !is null, 20, format("his shape %s", i + 1));
         if (i == 1)
+        {
             assert(run.mobs(24136).length == 4, "the Feather Vortices");
+            checkEnergyStorm(run, zuljin);
+        }
+        if (i == 2)
+            assert(run.players[2].character.state.auras.find(43_983) is null, "Energy Storm ended with Eagle Form");
     }
     run.move(0, Position(132, 718, 45.2)); // beside the bear's spirit, to see it fade
     run.hit(zuljin, zuljin.values.health);
@@ -305,6 +310,62 @@ private void hexLordAndZuljin(WorldData data, ClientData client)
     run.waitUntil(() => run.heard(23604), 3, "the spirits fading");
     run.tick();
     assert(run.state(23863) == EncounterState.done, "Zul'jin's fight won");
+}
+
+private void checkEnergyStorm(ref Run run, Creature zuljin)
+{
+    import std.algorithm.searching : any;
+    import dmangos.bytes : ByteWriter;
+    import dmangos.protocol.opcodes : Opcode;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+
+    enum uint lesserHeal = 2050, smite = 585, bloodrage = 2687, energyStorm = 43_983, zap = 43_137;
+    auto warrior = run.players[0].character;
+    auto priest = run.players[2].character;
+    warrior.spellbook.learnInWorld(bloodrage);
+    priest.spellbook.learnInWorld(lesserHeal);
+    priest.spellbook.learnInWorld(smite);
+    const caster = priest.state.guid;
+
+    void startCast(size_t player, uint spell, ulong target)
+    {
+        ByteWriter b;
+        b.put(spell);
+        b.put(ubyte(0));
+        SpellTargets(TargetFlags.unit, target).write(b);
+        run.players[player].fromHome(Opcode.CMSG_CAST_SPELL, b.data);
+    }
+
+    run.move(2, Position(zuljin.position.x + 103, zuljin.position.y, zuljin.position.z));
+    run.waitUntil(() => warrior.state.auras.find(energyStorm, zuljin.guid) !is null, 2, "Energy Storm on the raid");
+    assert(priest.state.auras.find(energyStorm) is null, "the priest is outside the 99-yard aura");
+    const before = run.log.damageEvents.get(zap, 0);
+    startCast(0, bloodrage, warrior.state.guid);
+    run.tick();
+    assert(run.sawCast(bloodrage) && run.log.damageEvents.get(zap, 0) == before, "Bloodrage does not draw a zap");
+
+    run.move(2, Position(122, 696, 45.2, 1.8f)); // face Zul'jin in the middle of the terrace
+    run.waitUntil(() => priest.state.auras.find(energyStorm, zuljin.guid) !is null, 2, "the priest re-enters Energy Storm");
+    startCast(2, smite, zuljin.guid);
+    ByteWriter cancel;
+    cancel.put(smite);
+    run.players[2].fromHome(Opcode.CMSG_CANCEL_CAST, cancel.data);
+    assert(run.log.damageEvents.get(zap, 0) == before, "cancelling the cast does not draw a zap");
+    foreach (_; 0 .. 16)
+        run.tick(); // the interrupted cast's global cooldown
+    startCast(2, lesserHeal, warrior.state.guid);
+    assert(run.log.damageEvents.get(zap, 0) == before, "no zap before the heal finishes");
+    run.waitUntil(() => run.log.damageEvents.get(zap, 0) == before + 1, 4, "a completed heal draws a zap");
+    foreach (_; 0 .. 6)
+        run.tick(); // the native proc's 500ms cooldown
+    startCast(2, smite, zuljin.guid);
+    run.waitUntil(() => run.sawCast(smite), 4, "Smite reaches its cast-finished event");
+    run.waitUntil(() => run.log.damageEvents.get(zap, 0) == before + 2, 4, "a completed attack spell draws a zap");
+    const vortices = run.mobs(24_136);
+    foreach (hit; run.log.damageTargets[zap][before .. $])
+        assert(hit[1] == caster && vortices.any!(vortex => vortex.guid == hit[0]), "only the casting priest is zapped by a vortex");
+    foreach (amount; run.log.damageAmounts[zap][before .. $])
+        assert(amount == 1_250, "the unresisted Zap deals 1,250 damage");
 }
 
 private void warbringerImmunities(WorldData d, ClientData c)

@@ -1,5 +1,5 @@
 /**
- * 3.3.5a's `SPELL_EFFECT_APPLY_AREA_AURA_ENEMY` (129): an aura its caster holds and its enemies within the effect's
+ * `SPELL_EFFECT_APPLY_AREA_AURA_ENEMY` (129): an aura its caster holds and its enemies within the effect's
  * radius have while they stay there (Totem of Wrath's 30708: "Increases the chance for enemies within $30708a1 yards
  * to be hit or critically hit by spells by $30708s1%", a boss's Frost Aura). A creature's (a totem's, a boss's): each
  * second, each enemy inside has it for two seconds more; one who left loses it when that runs out.

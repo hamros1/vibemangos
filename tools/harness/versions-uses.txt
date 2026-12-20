@@ -362,7 +362,7 @@ world/spells/damage.d 13 7
 world/spells/difficulty.d 2 0
 world/spells/diminishing.d 4 1
 world/spells/effecthandlers.d 1 3
-world/spells/effects.d 8 5
+world/spells/effects.d 8 4
 world/spells/fishing.d 1 0
 world/spells/formpassives.d 6 4
 world/spells/glyphs.d 0 15

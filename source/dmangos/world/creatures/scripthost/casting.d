@@ -7,6 +7,7 @@ module dmangos.world.creatures.scripthost.casting;
 /// See the module documentation.
 mixin template ScriptCasting()
 {
+    import dmangos.clientversion : isTbc;
     import dmangos.scripting.api;
     import dmangos.world.creatures.eventai : castBesideCurrent, castTriggered;
     import dmangos.world.spells.difficulty : auraIds;
@@ -56,7 +57,7 @@ mixin template ScriptCasting()
     {
         if (auto creature = target == me.guid ? me : world_.creatureAt(target))
         {
-            static if (isWotlk)
+            static if (isTbc)
                 if (creature.ai !is null)
                     creature.ai.enemyAreas.release(spell);
             if (auto aura = creature.auras.find(spell))

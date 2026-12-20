@@ -136,7 +136,7 @@ mixin template CreatureCasting()
     }
 
     bool deathPrevention;              /// damage leaves it at 1 health
-    package(dmangos.world) EnemyAreas enemyAreas; /// 3.3.5a's enemy area auras it holds
+    package(dmangos.world) EnemyAreas enemyAreas; /// Enemy area auras it holds
 
     /// What its casts and texts need of the world's data (every creature made in the world has it).
     void setLore(CreatureLore lore)
