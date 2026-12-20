@@ -139,6 +139,31 @@ unittest
     }
 }
 
+/// Each stock Call to Arms event closes after the fourth day of its six-week cycle.
+unittest
+{
+    import dmangos.world.tests.realspelltests : RealWorld, haveRealData;
+
+    if (!haveRealData())
+        return;
+    auto visit = RealWorld.make();
+    auto calendar = visit.context.calendar.gameEvents;
+    enum long day = 86_400;
+    foreach (id; [18, 19, 20, 21, 2053, 2054])
+    {
+        const event = calendar.events[cast(ushort) id];
+        // Use the third cycle, after the 2016 autumn clock change and before the following spring.
+        const active = calendar.windowAt(cast(short) id, event.start + 2 * 42 * day + day);
+        assert(active.active, "the archived calendar has a weekend on that date");
+        ushort[] started, stopped;
+        const end = active.start + 4 * day;
+        calendar.update(end - 1, started, stopped);
+        assert(calendar.isActive(event.id));
+        calendar.update(end, started, stopped);
+        assert(!calendar.isActive(event.id), "the Call to Arms bonus ends after 96 hours");
+    }
+}
+
 /// At the highest level a quest pays the larger of its money and its experience's (six copper a point).
 unittest
 {
