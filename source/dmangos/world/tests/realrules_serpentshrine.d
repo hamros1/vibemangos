@@ -205,7 +205,10 @@ private void lurkerBelow(WorldData data, ClientData client)
 /// against it alone); under 15% he kneels, then his shadow; his death clears the whispers and ends the fight.
 private void leotheras(WorldData data, ClientData client)
 {
+    import core.time : msecs;
     import std.format : format;
+    import std.typecons : No;
+    import dmangos.scripting.api : ActionResult;
 
     auto party = new Party(data, client, serpentshrine, Position(360, -438, 29.6));
     party.keepAtFullHealth = party.lastingHealth = true;
@@ -217,8 +220,16 @@ private void leotheras(WorldData data, ClientData client)
     party.waitUntil(() => party.heard(19596) && boss.ai.hostInCombat(), 3, "freed, he fights");
     party.waitUntil(() => party.sawCast(37640), 20, "Whirlwind");
     party.waitUntil(() => party.sawCast(37673) && party.heard(19595), 45, "his demon form at a minute");
+    const changedAt = party.now;
     party.waitUntil(() => party.sawCast(37674), 4, "Chaos Blast");
-    party.waitUntil(() => party.heard(19597), 22, "Insidious Whisper");
+    while (party.now < changedAt + 19_500.msecs)
+        party.tick();
+    boss.ai.hostInterrupt();
+    assert(boss.ai.castFor(37674, boss.ai.hostVictim().guid, No.triggered) == ActionResult.ok,
+        "a Chaos Blast is casting when Insidious Whisper becomes due");
+    const completedBlasts = party.log.casts.get(37674, 0);
+    party.waitUntil(() => party.heard(19597), 1, "Insidious Whisper at twenty seconds, during Chaos Blast");
+    assert(party.log.casts.get(37674, 0) == completedBlasts, "the interrupted Chaos Blast never finished");
     party.waitUntil(() => party.mobs(21857).length == 2, 4, "inner demons for two at the cast's end");
     foreach (demon; party.mobs(21857))
     {

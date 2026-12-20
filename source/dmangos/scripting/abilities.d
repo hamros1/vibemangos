@@ -15,8 +15,8 @@
  * In combat each ability's timer starts at `first`; when it is due and its `when` holds it is cast at its `aim`, its
  * `say` said, and it is due again after `every` (`heroicEvery` on heroic, where given). A cast refused (out of
  * range, silenced, another under way) is tried again `retryMs` later; one whose `when` does not hold is looked at
- * again then too. Several due at once go in the table's order. Out of combat the timers stop. The timers keep running
- * while the creature casts, as its database spell list's do.
+ * again then too. Interrupting abilities are tried first, then the others in the table's order. Out of combat the
+ * timers stop. The timers keep running while the creature casts, as its database spell list's do.
  *
  * Every interval is a tunable number (`dmangos.scripting.tunables`) without a struct of its own:
  * `<script name>.<label>.first`, `.every`, `.heroicEvery`, written `12s..20s` (or one value).
@@ -136,6 +136,7 @@ struct Ability
     ubyte[] phases;    /// the phases it is used in (`dmangos.scripting.phases.inPhases`; none: all)
     string delays;     /// after its cast, the ability of this label waits at least `delayMs`
     uint delayMs;      /// ditto
+    bool interruptsCurrent; /// gives this cast priority and interrupts the creature's current spell
 }
 
 /// How long a refused or held ability waits before it is looked at again.
@@ -209,9 +210,11 @@ struct Abilities(alias table)
             else
                 due[i] -= ms;
         }}
-        static foreach (i; 0 .. table.length)
-            if (!away[i] && due[i] <= 0)
-                due[i] = use!i(s, me, name, heroic);
+        static foreach (interrupts; [true, false])
+            static foreach (i; 0 .. table.length)
+                static if (table[i].interruptsCurrent == interrupts)
+                    if (!away[i] && due[i] <= 0)
+                        due[i] = use!i(s, me, name, heroic);
     }
 
     /// The phase of script `s` (its `Phases` field's), or -1 if it has none.
@@ -275,6 +278,8 @@ struct Abilities(alias table)
                 return retryMs;
         if (!holds(me, a.when, target))
             return retryMs;
+        static if (a.interruptsCurrent)
+            me.interrupt();
         const spell = heroic && a.heroicSpell ? a.heroicSpell : a.spell;
         // At itself: `castSelf` (`castSpell` with no target means its victim).
         const result = a.aim == Aim.self ? me.castSelf(spell, a.triggered) : me.castSpell(spell, target, a.triggered);

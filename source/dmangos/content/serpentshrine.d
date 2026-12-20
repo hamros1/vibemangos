@@ -991,7 +991,7 @@ struct Leotheras
         { label: "chaosBlast", spell: 37_674, aim: Aim.victim, first: span(100), every: span(2000, 3000),
           phases: inPhases(Phase.demon) },
         { label: "insidiousWhisper", spell: 37_676, aim: Aim.self, first: span(20_000), say: 19_597,
-          phases: inPhases(Phase.demon) }, // "We all have our demons...."
+          phases: inPhases(Phase.demon), interruptsCurrent: true }, // "We all have our demons...."
     ];
     Abilities!abilities casts;
     bool awake;

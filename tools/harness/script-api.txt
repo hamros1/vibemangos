@@ -29,6 +29,7 @@ dmangos.scripting.abilities.Ability.every variable S7dmangos9scripting9abilities
 dmangos.scripting.abilities.Ability.first variable S7dmangos9scripting9abilities4Span
 dmangos.scripting.abilities.Ability.heroicEvery variable S7dmangos9scripting9abilities4Span
 dmangos.scripting.abilities.Ability.heroicSpell variable k
+dmangos.scripting.abilities.Ability.interruptsCurrent variable b
 dmangos.scripting.abilities.Ability.label variable Aya
 dmangos.scripting.abilities.Ability.phases variable Ah
 dmangos.scripting.abilities.Ability.say variable i
