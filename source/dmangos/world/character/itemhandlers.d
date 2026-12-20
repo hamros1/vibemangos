@@ -708,7 +708,7 @@ package(dmangos.world):
     {
         if (cost.honor * count > honor.honorCurrency)
             return InventoryResult.notEnoughHonorPoints;
-        if (cost.arenaPoints * count > honor.arenaCurrency)
+        if (cost.arenaPoints && cost.arenaPoints * count > honor.arenaCurrency)
             return InventoryResult.notEnoughArenaPoints;
         foreach (k; 0 .. 5)
             if (cost.items[k] && me.state.inventory.count(cost.items[k]) < cost.counts[k] * count)
@@ -755,7 +755,7 @@ package(dmangos.world):
         if (cost.honor)
             honor.modifyHonorCurrency(-cast(int)(cost.honor * count));
         if (cost.arenaPoints)
-            honor.modifyArenaCurrency(-cast(int)(cost.arenaPoints * count));
+            honor.spendArenaCurrency(cost.arenaPoints * count);
         foreach (k; 0 .. 5)
             if (cost.items[k])
                 me.state.inventory.destroyCount(cost.items[k], cost.counts[k] * count, true);

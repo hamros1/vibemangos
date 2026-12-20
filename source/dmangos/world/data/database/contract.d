@@ -21,9 +21,8 @@ import std.format : format;
 import std.meta : AliasSeq;
 import std.algorithm.iteration : map;
 import std.algorithm.searching : startsWith;
-import std.typecons : Nullable;
 
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
 import dmangos.cluster.services : ServiceKind;
 import dmangos.mysql : ConnectionInfo, DatabaseException, MySqlConnection;
 import dmangos.world.character.inventory : ItemChange, ItemRecord, ItemState;
@@ -344,6 +343,8 @@ private void characterExtras(WorldDatabase db, string name)
     const read = db.loadHonor(9201);
     assert(read.columns == honor && read.points == [HonorPointRecord(4, 9202, 10.5, 77, 1)],
         format!"%s: %s"(where, read));
+    static if (byVersion!(false, false, true))
+        arenaHonorRollover(db, 9201, where);
     BattlegroundData left = {instance: 3, team: 1, joinMap: 1, joinX: 1, joinY: 2, joinZ: 3, joinO: 0.25};
     db.saveBattlegroundData(9201, left);
     const back = db.loadBattlegroundData(9201);
@@ -363,6 +364,42 @@ private void characterExtras(WorldDatabase db, string name)
         db.saveItemRefund(9201, 92_001, 100, 2, 3600);
         assert(db.loadItemRefund(92_001) == ItemRefundRecord(9201, 100, 2, 3600), where);
     }
+}
+
+private void arenaHonorRollover(WorldDatabase db, uint player, string where)
+{
+    const previousState = db.worldState(arenaSeasonSaveId);
+    scope (exit) db.saveWorldState(arenaSeasonSaveId, previousState);
+    db.saveWorldState(arenaSeasonSaveId, "before payout");
+    auto old = db.loadHonor(player);
+    old.columns.arenaCurrency = 700;
+    db.saveHonor(player, old.columns, null);
+    db.commitGuildChange((WorldDatabase current, ulong revision) {
+        assert(arenaSeasonStamp(current.lockedWorldState(arenaSeasonSaveId)) == old.arenaSeason, where);
+        auto awarded = current.loadHonor(player).columns;
+        awarded.knownTitles |= 1UL << 29;
+        awarded.moreTitles[1] |= 1UL << (134 - 128);
+        current.saveHonor(player, awarded, null);
+        current.saveWorldState(arenaSeasonSaveId, "after payout");
+        return true;
+    });
+    old.columns.arenaCurrency -= 100;
+    old.columns.honorCurrency += 25;
+    db.saveWrathHonor(player, old.columns, null, old.arenaSeason);
+    const paid = db.loadHonor(player);
+    assert(paid.arenaSeason.events == "after payout" && paid.columns.arenaCurrency == 600
+        && paid.columns.knownTitles & (1UL << 29), where ~ ", spending during payout");
+    db.commitGuildChange((WorldDatabase current, ulong revision) {
+        assert(current.lockedWorldState(arenaSeasonSaveId) == "after payout", where);
+        current.resetArenaPoints();
+        current.saveWorldState(arenaSeasonSaveId, "new season|1");
+        return true;
+    });
+    db.saveWrathHonor(player, old.columns, null, old.arenaSeason);
+    const result = db.loadHonor(player);
+    assert(result.arenaSeason == arenaSeasonStamp("new season|1") && result.columns.arenaCurrency == 0
+        && result.columns.honorCurrency == old.columns.honorCurrency && result.columns.knownTitles & (1UL << 29)
+        && result.columns.moreTitles[1] & (1UL << (134 - 128)), where);
 }
 
 private void inventory(WorldDatabase db, string name)

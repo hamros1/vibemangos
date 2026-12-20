@@ -98,7 +98,12 @@ package mixin template MemoryPvpStore()
         pvpStatsRows ~= battle;
         pvpStatsPlayerRows ~= players.dup;
     }
-    HonorRecord loadHonor(uint player) { return honorRows.get(player, HonorRecord.init); }
+    HonorRecord loadHonor(uint player)
+    {
+        auto found = honorRows.get(player, HonorRecord.init);
+        found.arenaSeason = arenaSeasonStamp(worldState(arenaSeasonSaveId));
+        return found;
+    }
     BattlegroundData loadBattlegroundData(uint player) { return battlegroundRows.get(player, BattlegroundData.init); }
     void saveBattlegroundData(uint player, const BattlegroundData data)
     {
@@ -113,6 +118,22 @@ package mixin template MemoryPvpStore()
         record.columns = columns;
         record.points ~= added;
     }
+
+    void saveWrathHonor(uint player, const HonorColumns columns, const(HonorPointRecord)[] added,
+        ArenaSeasonStamp arenaSeason)
+    {
+        HonorColumns saved = columns;
+        const season = arenaSeasonStamp(worldState(arenaSeasonSaveId));
+        if (arenaSeason != season)
+            keepArenaRollover(saved, loadHonor(player).columns, arenaSeason, season);
+        saveHonor(player, saved, added);
+    }
+    void resetArenaPoints()
+    {
+        foreach (ref record; honorRows)
+            record.columns.arenaCurrency = 0;
+    }
+
     uint nextHonorMaintenance() { return nextMaintenance; }
     void setNextHonorMaintenance(uint day) { nextMaintenance = day; }
     uint oldestHonorDay()

@@ -799,7 +799,9 @@ final class Battlefield
     package(dmangos.world) void sendInitWorldStates(uint zone)
     {
         import dmangos.protocol.worldstate : initWorldStates;
+        import dmangos.world.social.arenaseasons : seasonWorldStates;
 
+        const arenaSeasonStates = seasonWorldStates(calendar.gameEvents, env.worldDatabase);
         auto copy = current();
         if (copy is null)
         {
@@ -819,15 +821,6 @@ final class Battlefield
             states ~= [id, cast(uint) copy.worldStates[id]];
         me.deliver(initWorldStates(me.state.mapId, zone, states ~ arenaSeasonStates));
     }
-
-    /**
-     * 3.3.5a: the arena season under way (3191) and the one before (3901), which its PvP frame names: season 8, the
-     * last of 3.3.5 (TrinityCore 3.3.5's default `Arena.ArenaSeason.ID`, the cores' estimate). None before 3.3.5a.
-     */
-    static if (isWotlk)
-        private static immutable uint[2][] arenaSeasonStates = [[3191, 8], [3901, 7]];
-    else
-        private static immutable uint[2][] arenaSeasonStates = [];
 
     /**
      * A group queues together: every member online (here or on another

@@ -724,6 +724,13 @@ interface PvpStore
      */
     @Queued void saveHonor(uint player, const HonorColumns columns, const(HonorPointRecord)[] added);
 
+    /// Save a Wrath character's honor, retaining the current season's points and titles after a rollover.
+    @Queued void saveWrathHonor(uint player, const HonorColumns columns, const(HonorPointRecord)[] added,
+        ArenaSeasonStamp arenaSeason);
+
+    /// Arena Points reset for every character when the next Wrath arena season opens.
+    @Queued void resetArenaPoints();
+
     /// `saved_variables.NextMaintenanceDate`: the next maintenance day; 0 if never set.
     @DatabaseRead uint nextHonorMaintenance();
 
@@ -831,6 +838,9 @@ interface InstanceStore
 /// events and server-wide states.
 interface WorldStateStore
 {
+    /// Locks this state before changing its related rows inside the caller's transaction.
+    @DatabaseRead string lockedWorldState(uint id);
+
     /// A dead creature comes back at `respawnTime` (0: forget it).
     @Queued void saveCreatureRespawn(uint spawnGuid, long respawnTime);
 

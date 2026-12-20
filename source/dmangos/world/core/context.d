@@ -2237,15 +2237,22 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                 services.start(kind);
     }
 
-    /// The weekly honor maintenance ran (`dmangos.world.combat.honorweek`): online players load their honor again.
-    void honorMaintained()
+    /// Reload the affected honor data on online players after weekly maintenance or an arena season change.
+    void honorMaintained(Flag!"arenaOnly" arenaOnly = No.arenaOnly)
     {
+        import dmangos.protocol.worldstate : updateWorldState;
         import dmangos.world.session : WorldSession;
+        import dmangos.world.social.arenaseasons : seasonWorldStates;
 
+        const arenaStates = arenaOnly ? seasonWorldStates(calendar.gameEvents, database) : null;
         foreach (session; sessions.allSessions)
             if (auto world = cast(WorldSession) session)
                 if (auto character = world.character)
-                    character.honorReckoned();
+                {
+                    character.honorReckoned(arenaOnly);
+                    foreach (ref state; arenaStates)
+                        character.deliver(updateWorldState(state[0], state[1]));
+                }
     }
 
     /// Whether this node keeps the honor week (a standalone server, or a cluster's coordinator).

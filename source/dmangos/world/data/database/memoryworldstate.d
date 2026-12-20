@@ -9,6 +9,7 @@ module dmangos.world.data.database.memoryworldstate;
 package mixin template MemoryWorldStateStore()
 {
     string worldState(uint id) { return worldStateRows.get(id, null); }
+    string lockedWorldState(uint id) { return worldState(id); }
     void saveWorldState(uint id, string data) { worldStateRows[id] = data; }
     ushort[] gameEventStatus() { return gameEventStatusRows.keys; }
     void setGameEventStatus(ushort event, bool on)

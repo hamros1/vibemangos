@@ -304,7 +304,7 @@ world/instances/alterac.d 4 1
 world/instances/arathi.d 4 2
 world/instances/arena.d 2 0
 world/instances/battlefeats.d 1 0
-world/instances/battlefield.d 8 1
+world/instances/battlefield.d 7 1
 world/instances/battleground.d 10 3
 world/instances/battlegrounds.d 4 0
 world/instances/bgqueue.d 6 4
@@ -328,7 +328,6 @@ world/session/queries.d 13 0
 world/session/queryhandlers.d 7 1
 world/social.d 4 0
 world/social/arenahandlers.d 1 0
-world/social/arenaseasons.d 1 1
 world/social/arenateam.d 2 6
 world/social/auctionhandlers.d 8 0
 world/social/calendarhandlers.d 1 0

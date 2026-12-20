@@ -137,7 +137,14 @@ package mixin template MemoryCharacterStore()
         foreach (id, _; petRows)
             if (id > pet)
                 pet = id;
-        return GuidCounters(highest + 1, 1, 1, 1, instance + 1, pet + 1);
+        uint item, mail;
+        foreach (id, _; itemRows)
+            if (id > item)
+                item = id;
+        foreach (id, _; mails)
+            if (id > mail)
+                mail = id;
+        return GuidCounters(highest + 1, item + 1, mail + 1, 1, instance + 1, pet + 1);
     }
 
     bool claimName(string name, uint guid)

@@ -469,7 +469,8 @@ final class Honor
     }
 
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.data.database : HonorColumns, HonorPointRecord;
+    import dmangos.world.data.database : ArenaSeasonStamp, HonorColumns, HonorPointRecord, arenaSeasonSaveId, arenaSeasonStamp,
+        keepArenaRollover;
     import dmangos.world.character.experience : isGray;
     import dmangos.world.combat.honor;
     import dmangos.world.combat.pvp : spellHonorlessTarget;
@@ -482,6 +483,7 @@ final class Honor
     {
         HonorPoint[] honorPoints;  // `m_honorCP`
         package(dmangos.world) HonorColumns honorStored;  // the `characters` columns: stored rating and kills, highest rank, standing
+        private ArenaSeasonStamp arenaSeasonAtLoad;
         HonorRank honorRank_;      // `m_honor_rank`
     }
 
@@ -502,6 +504,7 @@ final class Honor
     {
         const loaded = env.worldDatabase.loadHonor(me.state.lowGuid);
         honorStored = loaded.columns;
+        arenaSeasonAtLoad = loaded.arenaSeason;
         honorPoints = null;
         foreach (ref p; loaded.points)
             honorPoints ~= HonorPoint(p, true);
@@ -518,7 +521,10 @@ final class Honor
                 added ~= p.record;
                 p.saved = true;
             }
-        env.worldDatabase.saveHonor(me.state.lowGuid, honorStored, added);
+        static if (byVersion!(false, false, true))
+            env.worldDatabase.saveWrathHonor(me.state.lowGuid, honorStored, added, arenaSeasonAtLoad);
+        else
+            env.worldDatabase.saveHonor(me.state.lowGuid, honorStored, added);
     }
 
     /**
@@ -562,7 +568,14 @@ final class Honor
     /// ditto, arena points (`withinArenaCap`)
     package(dmangos.world) void modifyArenaCurrency(int by)
     {
+        refreshArenaSeason();
         honorStored.arenaCurrency = withinArenaCap(cast(long) honorStored.arenaCurrency + by);
+    }
+
+    /// Settle a vendor purchase against the balance already checked by the purchase handler.
+    package(dmangos.world) void spendArenaCurrency(uint amount)
+    {
+        honorStored.arenaCurrency = withinArenaCap(cast(long) honorStored.arenaCurrency - amount);
     }
 
     /**
@@ -584,7 +597,23 @@ final class Honor
     /// ditto: what the player has
     package(dmangos.world) @property uint honorCurrency() const { return honorStored.honorCurrency; }
     /// ditto
-    package(dmangos.world) @property uint arenaCurrency() const { return honorStored.arenaCurrency; }
+    package(dmangos.world) @property uint arenaCurrency()
+    {
+        refreshArenaSeason();
+        return honorStored.arenaCurrency;
+    }
+
+    package(dmangos.world) void refreshArenaSeason()
+    {
+        static if (byVersion!(false, false, true))
+            if (arenaSeasonAtLoad != arenaSeasonStamp(env.worldDatabase.worldState(arenaSeasonSaveId)))
+            {
+                const fresh = env.worldDatabase.loadHonor(me.state.lowGuid);
+                keepArenaRollover(honorStored, fresh.columns, arenaSeasonAtLoad, fresh.arenaSeason);
+                arenaSeasonAtLoad = fresh.arenaSeason;
+                update();
+            }
+    }
 
     /// The titles' bits there are: 2.4.3's 64; 3.3.5a's 192 (`PLAYER__FIELD_KNOWN_TITLES`' six words).
     enum uint titleBits = byVersion!(64, 64, 192);

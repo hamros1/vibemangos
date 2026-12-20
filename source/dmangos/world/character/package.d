@@ -880,9 +880,13 @@ final class Character : OnlinePlayer, PlayerSelf, Looter, BattlegroundParticipan
     }
 
     /// The weekly honor maintenance ran: the honor columns and rows again from the database.
-    void honorReckoned()
+    void honorReckoned(Flag!"arenaOnly" arenaOnly = No.arenaOnly)
     {
-        if (state !is null)
+        if (state is null)
+            return;
+        if (arenaOnly)
+            honor.refreshArenaSeason();
+        else
             honor.load();
     }
 

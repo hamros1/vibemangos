@@ -33,12 +33,13 @@ import dmangos.world.character.reputation : ReputationRecord;
 import dmangos.world.social.auctionhouse : AuctionRecord;
 import dmangos.world.character.quests : QuestState, QuestStatus;
 import dmangos.world.data.worlddata : CreateAction;
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
 import dmangos.world.character.groupstore : GroupStatements;
 import dmangos.world.character.instancestore : InstanceStatements;
 import dmangos.world.character.storerows;
 import dmangos.world.data.database : MailItem;
-import dmangos.world.data.database : QuestActorCheckpoint, checkpointedServices;
+import dmangos.world.data.database : ArenaSeasonStamp, QuestActorCheckpoint, arenaSeasonSaveId, arenaSeasonStamp,
+    checkpointedServices, keepArenaRollover;
 
 /// Who a character belongs to.
 struct CharacterOwner
@@ -661,6 +662,8 @@ final class CharacterStatements
     HonorRecord loadHonor(uint player)
     {
         HonorRecord found;
+        static if (byVersion!(false, false, true))
+            found.arenaSeason = arenaSeasonStamp(worldState(arenaSeasonSaveId));
         const columns = characters.select!(HonorRow, "FROM characters WHERE guid = ?")(player);
         if (columns.length)
         {
@@ -726,9 +729,32 @@ final class CharacterStatements
     import dmangos.world.data.clientdata : allianceTeamFaction, hordeTeamFaction;
 
     /// See `WorldDatabase.saveHonor`.
-    void saveHonor(uint player, const HonorColumns c, const(HonorPointRecord)[] added)
+    void saveHonor(uint player, const HonorColumns columns, const(HonorPointRecord)[] added)
+    {
+        writeHonor(player, columns, added, Nullable!ArenaSeasonStamp.init);
+    }
+
+    /// See `WorldDatabase.saveWrathHonor`.
+    void saveWrathHonor(uint player, const HonorColumns columns, const(HonorPointRecord)[] added,
+        ArenaSeasonStamp arenaSeason)
+    {
+        writeHonor(player, columns, added, Nullable!ArenaSeasonStamp(arenaSeason));
+    }
+
+    private void writeHonor(uint player, const HonorColumns columns, const(HonorPointRecord)[] added,
+        Nullable!ArenaSeasonStamp arenaSeason)
     {
         characters.transaction({
+            HonorColumns c = columns;
+            static if (byVersion!(false, false, true))
+            {
+                if (!arenaSeason.isNull)
+                {
+                    const season = sharedArenaSeason();
+                    if (arenaSeason.get != season)
+                        keepArenaRollover(c, loadHonor(player).columns, arenaSeason.get, season);
+                }
+            }
             characters.execute!("UPDATE characters SET honor_highest_rank = ?, honor_standing = ?, stored_honor_rating = ?, "
                 ~ "stored_dishonorable_kills = ?, stored_honorable_kills = ? WHERE guid = ?")(c.highestRank, c.standing,
                 c.storedRating, c.storedDishonorableKills, c.storedHonorableKills, player);
@@ -743,6 +769,18 @@ final class CharacterStatements
                 characters.execute!("INSERT INTO character_honor_cp (guid, victim_type, victim, honor, date, type) "
                     ~ "VALUES (?, ?, ?, ?, ?, ?)")(player, p.victimType, p.victim, p.honor, p.date, p.type);
         });
+    }
+
+    private ArenaSeasonStamp sharedArenaSeason()
+    {
+        return arenaSeasonStamp(readWorldState!" LOCK IN SHARE MODE"(arenaSeasonSaveId));
+    }
+
+    /// See `WorldDatabase.resetArenaPoints`.
+    void resetArenaPoints()
+    {
+        static if (byVersion!(false, false, true))
+            characters.execute!"UPDATE characters SET arena_currency = 0 WHERE arena_currency != 0"();
     }
 
     /// See `WorldDatabase.nextHonorMaintenance`.
@@ -1643,8 +1681,20 @@ final class CharacterStatements
     /// See `WorldDatabase.worldState`.
     string worldState(uint id)
     {
-        foreach (row; characters.query!"SELECT Data FROM world_state WHERE Id = ?"(id))
-            return row.isNull(0) ? null : row.get!string(0);
+        return readWorldState(id);
+    }
+
+    /// See `WorldDatabase.lockedWorldState`.
+    string lockedWorldState(uint id)
+    {
+        return readWorldState!" FOR UPDATE"(id);
+    }
+
+    private string readWorldState(string lock = "")(uint id)
+    {
+        struct SavedState { string data; }
+        foreach (row; characters.queryAs!(SavedState, "SELECT Data FROM world_state WHERE Id = ?" ~ lock)(id))
+            return row.data;
         return null;
     }
 

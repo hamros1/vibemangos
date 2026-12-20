@@ -647,6 +647,48 @@ struct HonorColumns
     uint bonusWinDay;
 }
 
+/// The character database's durable arena season state and the ladder bits it awards.
+enum uint arenaSeasonSaveId = 22;
+enum ulong arenaLadderTitleMask = 15UL << 29;
+
+/// The current arena season and the last reset of Arena Points, read with a character's honor.
+struct ArenaSeasonStamp
+{
+    string events, pointsReset;
+}
+
+/// A pending save only needs the two encoded event IDs and the point reset number after the winner list.
+ArenaSeasonStamp arenaSeasonStamp(string state) pure @safe
+{
+    import std.algorithm.comparison : min;
+    import std.string : indexOf;
+
+    const split = state.indexOf('|');
+    const length = split < 0 ? state.length : cast(size_t) split;
+    enum eventIdLength = 16;
+    return ArenaSeasonStamp(state[0 .. min(length, eventIdLength)], split < 0 ? null : state[split + 1 .. $]);
+}
+
+/// Keep the current arena-owned fields when a player saves with a snapshot from before the rollover.
+void keepArenaRollover(ref HonorColumns stale, const ref HonorColumns current, ArenaSeasonStamp before,
+    ArenaSeasonStamp after)
+    pure nothrow @nogc @safe
+{
+    enum ulong low = arenaLadderTitleMask | (1UL << 56);
+    enum ulong high = (1UL << (132 - 128)) | (1UL << (134 - 128)) | (1UL << (142 - 128));
+    if (before.pointsReset != after.pointsReset)
+        stale.arenaCurrency = current.arenaCurrency;
+    stale.knownTitles = (stale.knownTitles & ~low) | (current.knownTitles & low);
+    stale.moreTitles[1] = (stale.moreTitles[1] & ~high) | (current.moreTitles[1] & high);
+    bool seasonal(uint bit)
+    {
+        return bit < 64 ? (low & (1UL << bit)) != 0
+            : bit >= 128 && bit < 192 && (high & (1UL << (bit - 128))) != 0;
+    }
+    if (seasonal(stale.chosenTitle) || seasonal(current.chosenTitle))
+        stale.chosenTitle = current.chosenTitle;
+}
+
 /**
  * `BGData`, as `character_battleground_data` keeps it: the battleground copy a player is in (0: none),
  * its team there, and where it came from (where it goes back to).
@@ -721,6 +763,7 @@ struct HonorRecord
 {
     HonorColumns columns;
     HonorPointRecord[] points;
+    ArenaSeasonStamp arenaSeason; /// The season state seen with these columns on Wrath.
 }
 
 /**
